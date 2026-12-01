@@ -1,8 +1,23 @@
 package com.example.ecobank.feature.dashboard
 
-import com.example.ecobank.data.model.Profile
-import com.example.ecobank.ui.common.UiState
+import com.example.ecobank.data.model.DepositStatus
+
+data class RecentDepositUiModel(
+    val id: String,
+    val categoryName: String,
+    val formattedDate: String,
+    val weightKg: Double,
+    val totalPrice: Long,
+    val status: DepositStatus,
+)
 
 data class DashboardUiState(
-    val profileState: UiState<Profile> = UiState.Idle,
+    val userName: String = "",
+    val userRoleLabel: String = "Nasabah",
+    val totalBalance: Long = 0L,
+    val totalWeightKg: Double = 0.0,
+    val totalTransactionsCount: Int = 0,
+    val recentDeposits: List<RecentDepositUiModel> = emptyList(),
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null,
 )

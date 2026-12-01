@@ -1,35 +1,93 @@
 package com.example.ecobank.data.repository
 
 import com.example.ecobank.data.model.Transaction
+import com.example.ecobank.data.model.TransactionType
 import com.example.ecobank.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.CancellationException
 
 class TransactionRepositoryImpl(
     private val client: SupabaseClient = SupabaseClientProvider.client,
 ) : TransactionRepository {
 
-    override suspend fun getUserTransactions(userId: String): Result<List<Transaction>> = runCatching {
+    override suspend fun getUserTransactions(userId: String): Result<List<Transaction>> = safeResult {
         client.postgrest["transactions"]
             .select {
                 filter {
                     eq("user_id", userId)
                 }
+                order(column = "created_at", order = Order.DESCENDING)
             }
             .decodeList<Transaction>()
     }
 
-    override suspend fun getAllTransactions(): Result<List<Transaction>> = runCatching {
+    override suspend fun getCurrentUserTransactions(): Result<List<Transaction>> = safeResult {
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
+
+        client.postgrest["transactions"]
+            .select {
+                filter {
+                    eq("user_id", currentUser.id)
+                }
+                order(column = "created_at", order = Order.DESCENDING)
+            }
+            .decodeList<Transaction>()
+    }
+
+    override suspend fun getCurrentUserBalance(): Result<Double> = safeResult {
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
+
+        val creditTransactions = client.postgrest["transactions"]
+            .select {
+                filter {
+                    eq("user_id", currentUser.id)
+                    eq("type", TransactionType.DEPOSIT_CREDIT.value)
+                }
+            }
+            .decodeList<Transaction>()
+
+        creditTransactions.sumOf { it.amount }
+    }
+
+    override suspend fun getAllTransactions(): Result<List<Transaction>> = safeResult {
         client.postgrest["transactions"]
             .select()
             .decodeList<Transaction>()
     }
 
-    override suspend fun createTransaction(transaction: Transaction): Result<Transaction> = runCatching {
+    override suspend fun createTransaction(transaction: Transaction): Result<Transaction> = safeResult {
         client.postgrest["transactions"]
             .insert(transaction) {
                 select()
             }
             .decodeSingle<Transaction>()
+    }
+
+    private inline fun <T> safeResult(block: () -> T): Result<T> {
+        return try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(Exception(mapErrorMessage(e), e))
+        }
+    }
+
+    private fun mapErrorMessage(e: Exception): String {
+        val message = e.message.orEmpty()
+        return when {
+            message.contains("Unable to resolve host", ignoreCase = true) ||
+                message.contains("ConnectException", ignoreCase = true) ||
+                message.contains("SocketTimeoutException", ignoreCase = true) ||
+                message.contains("timeout", ignoreCase = true) ->
+                "Gagal terhubung ke server. Periksa koneksi internet Anda."
+            message.isNotBlank() -> message
+            else -> "Gagal memuat data transaksi."
+        }
     }
 }

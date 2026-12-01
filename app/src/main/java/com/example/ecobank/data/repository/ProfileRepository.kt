@@ -7,5 +7,6 @@ import com.example.ecobank.data.model.Profile
  */
 interface ProfileRepository {
     suspend fun getProfile(userId: String): Result<Profile>
+    suspend fun getCurrentUserProfile(): Result<Profile>
     suspend fun updateProfile(profile: Profile): Result<Profile>
 }
