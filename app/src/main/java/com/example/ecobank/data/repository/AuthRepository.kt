@@ -7,7 +7,8 @@ import com.example.ecobank.data.model.Profile
  */
 interface AuthRepository {
     suspend fun login(email: String, password: String): Result<Profile>
-    suspend fun register(fullName: String, email: String, password: String, phone: String?): Result<Profile>
+    suspend fun register(fullName: String, email: String, phone: String?, password: String): Result<Unit>
     suspend fun logout(): Result<Unit>
-    suspend fun getCurrentUser(): Result<Profile?>
+    suspend fun getCurrentUserProfile(): Result<Profile?>
+    suspend fun getCurrentUser(): Result<Profile?> = getCurrentUserProfile()
 }

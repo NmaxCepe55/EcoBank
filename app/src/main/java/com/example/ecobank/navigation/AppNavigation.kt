@@ -1,7 +1,10 @@
 package com.example.ecobank.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -9,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.ecobank.data.model.UserRole
 import com.example.ecobank.di.AppViewModelProvider
 import com.example.ecobank.feature.auth.AuthViewModel
 import com.example.ecobank.feature.auth.LoginScreen
@@ -23,13 +27,36 @@ import com.example.ecobank.feature.deposit.DepositViewModel
 import com.example.ecobank.feature.transaction.TransactionDetailScreen
 import com.example.ecobank.feature.transaction.TransactionScreen
 import com.example.ecobank.feature.transaction.TransactionViewModel
+import com.example.ecobank.ui.components.LoadingIndicator
 
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     startDestination: String = Screen.Login.route,
+    authViewModel: AuthViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
+    val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
+
+    if (authUiState.isCheckingSession) {
+        LoadingIndicator(modifier = modifier)
+        return
+    }
+
+    LaunchedEffect(authUiState.currentUserProfile) {
+        val profile = authUiState.currentUserProfile
+        if (profile != null) {
+            val destination = if (profile.userRole == UserRole.ADMIN) {
+                Screen.AdminDashboard.route
+            } else {
+                Screen.Dashboard.route
+            }
+            navController.navigate(destination) {
+                popUpTo(Screen.Login.route) { inclusive = true }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -37,14 +64,14 @@ fun AppNavigation(
     ) {
         // Login Screen
         composable(Screen.Login.route) {
-            val authViewModel: AuthViewModel = viewModel(factory = AppViewModelProvider.Factory)
             LoginScreen(
-                onLoginSuccess = {
-                    navController.navigate(Screen.Dashboard.route) {
-                        popUpTo(Screen.Login.route) { inclusive = true }
-                    }
-                },
+                uiState = authUiState,
+                onEmailChanged = authViewModel::onEmailChanged,
+                onPasswordChanged = authViewModel::onPasswordChanged,
+                onTogglePasswordVisibility = authViewModel::togglePasswordVisibility,
+                onLoginClick = { authViewModel.login() },
                 onNavigateToRegister = {
+                    authViewModel.clearErrorMessages()
                     navController.navigate(Screen.Register.route)
                 },
             )
@@ -52,14 +79,18 @@ fun AppNavigation(
 
         // Register Screen
         composable(Screen.Register.route) {
-            val authViewModel: AuthViewModel = viewModel(factory = AppViewModelProvider.Factory)
             RegisterScreen(
-                onRegisterSuccess = {
-                    navController.navigate(Screen.Dashboard.route) {
-                        popUpTo(Screen.Login.route) { inclusive = true }
-                    }
-                },
+                uiState = authUiState,
+                onFullNameChanged = authViewModel::onFullNameChanged,
+                onEmailChanged = authViewModel::onEmailChanged,
+                onPhoneChanged = authViewModel::onPhoneChanged,
+                onPasswordChanged = authViewModel::onPasswordChanged,
+                onConfirmPasswordChanged = authViewModel::onConfirmPasswordChanged,
+                onTogglePasswordVisibility = authViewModel::togglePasswordVisibility,
+                onToggleConfirmPasswordVisibility = authViewModel::toggleConfirmPasswordVisibility,
+                onRegisterClick = { authViewModel.register() },
                 onNavigateToLogin = {
+                    authViewModel.clearErrorMessages()
                     navController.navigateUp()
                 },
             )
@@ -125,6 +156,7 @@ fun AppNavigation(
                     navController.navigateUp()
                 },
                 onLogout = {
+                    authViewModel.logout()
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }
@@ -139,6 +171,7 @@ fun AppNavigation(
                     navController.navigate(Screen.AdminVerify.createRoute(depositId))
                 },
                 onLogout = {
+                    authViewModel.logout()
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }

@@ -94,6 +94,16 @@ com.example.ecobank/
 - **Performance:** Use `remember` and `derivedStateOf` where appropriate to prevent unnecessary recomposition.
 - **UI State Representation:** Represent UI states explicitly using `StateFlow<T>`.
 
+### Design System & Layout Rules (`DESIGN_SYSTEM.md`)
+- **Mandatory Theme Tokens:** Every feature and UI component MUST use the official color and typography tokens from `com.example.ecobank.ui.theme` (`Color.kt`, `Type.kt`, `Theme.kt`) and `MaterialTheme.colorScheme` / `MaterialTheme.typography`. Hardcoding hex colors (e.g., `Color(0xFF...)`) or arbitrary `sp`/`dp` values inside feature Composables is strictly forbidden.
+- **Semantic Status Colors:** Always use `StatusPendingContainer`/`StatusPendingContent`, `StatusApprovedContainer`/`StatusApprovedContent`, and `StatusRejectedContainer`/`StatusRejectedContent` for deposit status badges.
+- **Layout & Spacing Compliance:** Strictly follow all layout rules in `DESIGN_SYSTEM.md`:
+  - Horizontal screen margin: `20.dp` on both left and right sides.
+  - Vertical stack rhythm: `16.dp` between cards/modules (using the `4.dp`, `8.dp`, `12.dp`, `16.dp`, `20.dp`, `24.dp` scale).
+  - Tablet/foldable constraint: constrain max container width to `560.dp` centered on screens `>= 600.dp`.
+  - Shapes & elevation: `RoundedCornerShape(16.dp)` for cards with `0.dp` shadow elevation and `1.dp` `OutlineBorder` (`Hero Balance Card` has no border), `RoundedCornerShape(12.dp)` for buttons and text inputs, and `CircleShape` for status badges/chips.
+- **Tabular Figures & Anti-Clutter:** All currency (`Rp` / `IDR`) and weight (`kg`) figures MUST use `fontFeatureSettings = "tnum"`. Follow the Corporate Minimalist visual direction without decorative clutter, promotional banners, analytics charts, or gamification.
+
 ### ViewModel & Architecture Rules
 - Use `viewModelScope` for launching coroutines.
 - Enforce error handling using Kotlin `Result<T>` or custom `UiState` wrappers (e.g., `Loading`, `Success`, `Error`).
