@@ -14,6 +14,16 @@ data class DepositWithCategory(
 typealias WasteDepositWithCategory = DepositWithCategory
 
 /**
+ * Combined deposit record for Admin verification with nasabah name, category name, and image URL.
+ */
+data class AdminDepositItem(
+    val deposit: WasteDeposit,
+    val nasabahName: String,
+    val categoryName: String,
+    val resolvedImageUrl: String,
+)
+
+/**
  * Repository interface for Waste Categories & Waste Deposits operations.
  */
 interface WasteRepository {
@@ -31,4 +41,7 @@ interface WasteRepository {
     suspend fun getCurrentUserDepositsWithCategories(): Result<List<WasteDepositWithCategory>>
     suspend fun getAllDeposits(): Result<List<WasteDeposit>>
     suspend fun updateDepositStatus(depositId: String, status: String, notes: String?): Result<Unit>
+    suspend fun getAllDepositsForAdmin(): Result<List<AdminDepositItem>>
+    suspend fun getDepositDetailForAdmin(depositId: String): Result<AdminDepositItem>
+    suspend fun verifyDeposit(depositId: String, newStatus: String, notes: String?): Result<Unit>
 }

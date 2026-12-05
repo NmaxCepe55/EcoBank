@@ -1,7 +1,10 @@
 package com.example.ecobank.data.repository
 
+import android.util.Log
+import com.example.ecobank.data.model.DepositStatus
 import com.example.ecobank.data.model.Transaction
 import com.example.ecobank.data.model.TransactionType
+import com.example.ecobank.data.model.WasteDeposit
 import com.example.ecobank.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -55,20 +58,50 @@ class TransactionRepositoryImpl(
             .decodeSingleOrNull<Transaction>()
     }
 
+    override suspend fun getUserBalance(): Result<Double> = getCurrentUserBalance()
+
     override suspend fun getCurrentUserBalance(): Result<Double> = safeResult {
         val currentUser = client.auth.currentUserOrNull()
             ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
 
-        val creditTransactions = client.postgrest["transactions"]
-            .select {
-                filter {
-                    eq("user_id", currentUser.id)
-                    eq("type", TransactionType.DEPOSIT_CREDIT.value)
+        val creditTransactions = try {
+            client.postgrest["transactions"]
+                .select {
+                    filter {
+                        eq("user_id", currentUser.id)
+                        eq("type", TransactionType.DEPOSIT_CREDIT.value)
+                    }
                 }
-            }
-            .decodeList<Transaction>()
+                .decodeList<Transaction>()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(BALANCE_LOG_TAG, "Gagal memuat transaksi saldo untuk user=${currentUser.id}", e)
+            throw e
+        }
 
-        creditTransactions.sumOf { it.amount }
+        if (creditTransactions.isNotEmpty()) {
+            return@safeResult creditTransactions.sumOf { it.amount }
+        }
+
+        // Fallback sinkronisasi jika tabel transactions masih kosong padahal ada setoran approved.
+        val approvedDeposits = try {
+            client.postgrest["waste_deposits"]
+                .select {
+                    filter {
+                        eq("user_id", currentUser.id)
+                        eq("status", DepositStatus.APPROVED.value)
+                    }
+                }
+                .decodeList<WasteDeposit>()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(BALANCE_LOG_TAG, "Gagal memuat fallback saldo dari waste_deposits untuk user=${currentUser.id}", e)
+            throw e
+        }
+
+        approvedDeposits.sumOf { it.totalPrice }
     }
 
     override suspend fun getAllTransactions(): Result<List<Transaction>> = safeResult {
@@ -106,5 +139,9 @@ class TransactionRepositoryImpl(
             message.isNotBlank() -> message
             else -> "Gagal memuat data transaksi."
         }
+    }
+
+    companion object {
+        private const val BALANCE_LOG_TAG = "EcoBankBalance"
     }
 }

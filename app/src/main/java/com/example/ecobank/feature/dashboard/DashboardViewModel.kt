@@ -1,5 +1,6 @@
 package com.example.ecobank.feature.dashboard
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ecobank.data.model.DepositStatus
@@ -84,6 +85,9 @@ class DashboardViewModel(
                     ?: allDepositsResult.exceptionOrNull()
 
                 if (firstError != null) {
+                    balanceResult.exceptionOrNull()?.let { balanceError ->
+                        Log.e("EcoBankBalance", "Gagal memuat saldo di DashboardViewModel", balanceError)
+                    }
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
