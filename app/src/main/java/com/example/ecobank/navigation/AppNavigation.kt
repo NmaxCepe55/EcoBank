@@ -143,9 +143,30 @@ fun AppNavigation(
         // Riwayat Transaksi
         composable(Screen.Transaction.route) {
             val transactionViewModel: TransactionViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val transactionUiState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(Unit) {
+                transactionViewModel.loadUserDeposits()
+            }
+
             TransactionScreen(
+                uiState = transactionUiState,
+                onFilterSelected = transactionViewModel::onFilterSelected,
+                onRetry = transactionViewModel::loadUserDeposits,
+                onNavigateToDashboard = {
+                    navController.navigate(Screen.Dashboard.route) {
+                        popUpTo(Screen.Dashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToDeposit = {
+                    navController.navigate(Screen.Deposit.route)
+                },
                 onNavigateToDetail = { depositId ->
                     navController.navigate(Screen.TransactionDetail.createRoute(depositId))
+                },
+                onNavigateToProfile = {
+                    navController.navigate(Screen.Profile.route)
                 },
             )
         }
@@ -156,8 +177,16 @@ fun AppNavigation(
             arguments = listOf(navArgument("depositId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val depositId = backStackEntry.arguments?.getString("depositId") ?: ""
+            val transactionViewModel: TransactionViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val transactionUiState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(depositId) {
+                transactionViewModel.loadDepositDetail(depositId)
+            }
+
             TransactionDetailScreen(
-                depositId = depositId,
+                uiState = transactionUiState,
+                onRetry = { transactionViewModel.loadDepositDetail(depositId) },
                 onNavigateBack = {
                     navController.navigateUp()
                 },

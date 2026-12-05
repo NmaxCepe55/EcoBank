@@ -10,6 +10,7 @@ import com.example.ecobank.data.repository.TransactionRepository
 import com.example.ecobank.data.repository.TransactionRepositoryImpl
 import com.example.ecobank.data.repository.WasteRepository
 import com.example.ecobank.data.repository.WasteRepositoryImpl
+import com.example.ecobank.ui.common.FormatUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -19,11 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import kotlin.math.roundToLong
 
 class DashboardViewModel(
     private val profileRepository: ProfileRepository = ProfileRepositoryImpl(),
@@ -46,21 +43,26 @@ class DashboardViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
             try {
-                val (profileResult, balanceResult, depositsResult) = coroutineScope {
+                val (profileResult, balanceResult, recentDepositsResult, allDepositsResult) = coroutineScope {
                     val profileDeferred = async { profileRepository.getCurrentUserProfile() }
                     val balanceDeferred = async { transactionRepository.getCurrentUserBalance() }
-                    val depositsDeferred = async { wasteRepository.getCurrentUserDepositsWithCategories() }
+                    val recentDepositsDeferred = async {
+                        wasteRepository.getUserDeposits(limit = MAX_RECENT_DEPOSITS)
+                    }
+                    val allDepositsDeferred = async { wasteRepository.getCurrentUserDeposits() }
 
-                    Triple(
+                    Quadruple(
                         profileDeferred.await(),
                         balanceDeferred.await(),
-                        depositsDeferred.await(),
+                        recentDepositsDeferred.await(),
+                        allDepositsDeferred.await(),
                     )
                 }
 
                 val firstError = profileResult.exceptionOrNull()
                     ?: balanceResult.exceptionOrNull()
-                    ?: depositsResult.exceptionOrNull()
+                    ?: recentDepositsResult.exceptionOrNull()
+                    ?: allDepositsResult.exceptionOrNull()
 
                 if (firstError != null) {
                     _uiState.update {
@@ -74,7 +76,8 @@ class DashboardViewModel(
 
                 val profile = profileResult.getOrThrow()
                 val balance = balanceResult.getOrThrow()
-                val depositsWithCategory = depositsResult.getOrThrow()
+                val recentDepositsWithCategory = recentDepositsResult.getOrThrow()
+                val allDeposits = allDepositsResult.getOrThrow()
 
                 val resolvedName = profile.fullName
                     .takeIf { it.isNotBlank() }
@@ -86,21 +89,21 @@ class DashboardViewModel(
                     UserRole.NASABAH -> "Nasabah"
                 }
 
-                // Total berat sampah hanya dihitung dari setoran berstatus approved.
-                val approvedWeightKg = depositsWithCategory
-                    .filter { it.deposit.depositStatus == DepositStatus.APPROVED }
-                    .sumOf { it.deposit.weight }
+                // Total berat sampah hanya dihitung dari seluruh setoran berstatus approved.
+                val approvedWeightKg = allDeposits
+                    .filter { it.depositStatus == DepositStatus.APPROVED }
+                    .sumOf { it.weight }
 
-                val recentDepositItems = depositsWithCategory
+                val recentDepositItems = recentDepositsWithCategory
                     .take(MAX_RECENT_DEPOSITS)
                     .map { item ->
                         val deposit = item.deposit
                         RecentDepositUiModel(
                             id = deposit.id,
                             categoryName = item.categoryName,
-                            formattedDate = formatSupabaseDate(deposit.createdAt),
+                            formattedDate = FormatUtils.formatSupabaseDate(deposit.createdAt),
                             weightKg = deposit.weight,
-                            totalPrice = deposit.totalPrice.toLong(),
+                            totalPrice = deposit.totalPrice.roundToLong(),
                             status = deposit.depositStatus,
                         )
                     }
@@ -109,9 +112,9 @@ class DashboardViewModel(
                     it.copy(
                         userName = resolvedName,
                         userRoleLabel = roleLabel,
-                        totalBalance = balance.toLong(),
+                        totalBalance = balance.roundToLong(),
                         totalWeightKg = approvedWeightKg,
-                        totalTransactionsCount = depositsWithCategory.size,
+                        totalTransactionsCount = allDeposits.size,
                         recentDeposits = recentDepositItems,
                         isLoading = false,
                         errorMessage = null,
@@ -130,70 +133,14 @@ class DashboardViewModel(
         }
     }
 
-    private fun formatSupabaseDate(rawDate: String?): String {
-        if (rawDate.isNullOrBlank()) return "-"
-
-        val parsedDate = parseIsoTimestamp(rawDate.trim())
-        if (parsedDate != null) {
-            val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
-                time = parsedDate
-            }
-            val day = calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
-            val month = INDONESIAN_MONTHS.getOrElse(calendar.get(Calendar.MONTH)) { "" }
-            val year = calendar.get(Calendar.YEAR)
-            return "$day $month $year"
-        }
-
-        // Fallback untuk format tanggal sederhana yyyy-MM-dd
-        val datePrefix = rawDate.trim().take(10)
-        val parts = datePrefix.split("-")
-        if (parts.size == 3) {
-            val year = parts[0]
-            val monthIdx = (parts[1].toIntOrNull() ?: 1) - 1
-            val day = parts[2].padStart(2, '0')
-            val month = INDONESIAN_MONTHS.getOrElse(monthIdx) { parts[1] }
-            return "$day $month $year"
-        }
-
-        return rawDate
-    }
-
-    private fun parseIsoTimestamp(value: String): Date? {
-        // Normalisasi pemisah spasi ke 'T', hapus fractional seconds, dan ubah offset ke format RFC 822 (+0000) agar kompatibel dengan API 24+.
-        var normalized = value.replace(" ", "T")
-        normalized = normalized.replace(Regex("\\.\\d+"), "")
-        if (normalized.endsWith("Z", ignoreCase = true)) {
-            normalized = normalized.dropLast(1) + "+0000"
-        } else {
-            normalized = normalized.replace(Regex("([+-]\\d{2}):(\\d{2})$"), "$1$2")
-            normalized = normalized.replace(Regex("([+-]\\d{2})$"), "$100")
-        }
-
-        val patterns = listOf(
-            "yyyy-MM-dd'T'HH:mm:ssZ",
-            "yyyy-MM-dd'T'HH:mm:ss",
-            "yyyy-MM-dd",
-        )
-        for (pattern in patterns) {
-            try {
-                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
-                    if (!pattern.endsWith("Z")) {
-                        timeZone = TimeZone.getTimeZone("UTC")
-                    }
-                }
-                return sdf.parse(normalized)
-            } catch (_: Exception) {
-                // Coba pola berikutnya
-            }
-        }
-        return null
-    }
+    private data class Quadruple<A, B, C, D>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D,
+    )
 
     companion object {
-        private const val MAX_RECENT_DEPOSITS = 5
-        private val INDONESIAN_MONTHS = listOf(
-            "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
-            "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-        )
+        private const val MAX_RECENT_DEPOSITS = 3
     }
 }

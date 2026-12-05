@@ -34,7 +34,7 @@ object AppViewModelProvider {
         }
         initializer {
             TransactionViewModel(
-                transactionRepository = ecoBankApplication().container.transactionRepository,
+                wasteRepository = ecoBankApplication().container.wasteRepository,
             )
         }
     }
