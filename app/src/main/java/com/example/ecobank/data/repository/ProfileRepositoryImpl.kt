@@ -7,7 +7,10 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 class ProfileRepositoryImpl(
     private val client: SupabaseClient = SupabaseClientProvider.client,
@@ -36,9 +39,12 @@ class ProfileRepositoryImpl(
             .decodeList<Profile>()
             .firstOrNull()
 
-        profile ?: Profile(
+        val sessionEmail = currentUser.email.orEmpty()
+        profile?.let {
+            if (it.email.isBlank() && sessionEmail.isNotBlank()) it.copy(email = sessionEmail) else it
+        } ?: Profile(
             id = currentUser.id,
-            email = currentUser.email.orEmpty(),
+            email = sessionEmail,
             fullName = currentUser.userMetadata?.get("full_name")?.jsonPrimitive?.content.orEmpty(),
             phone = currentUser.userMetadata?.get("phone")?.jsonPrimitive?.content,
             role = UserRole.NASABAH.value,
@@ -54,6 +60,31 @@ class ProfileRepositoryImpl(
                 select()
             }
             .decodeSingle<Profile>()
+    }
+
+    override suspend fun updateProfile(fullName: String, phone: String?): Result<Unit> = safeResult {
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
+
+        val trimmedName = fullName.trim()
+        require(trimmedName.isNotEmpty()) { "Nama lengkap tidak boleh kosong." }
+        val normalizedPhone = phone?.trim()?.takeIf { it.isNotEmpty() }
+
+        val payload = buildJsonObject {
+            put("full_name", trimmedName)
+            if (normalizedPhone != null) {
+                put("phone", normalizedPhone)
+            } else {
+                put("phone", JsonNull)
+            }
+        }
+
+        client.postgrest["profiles"]
+            .update(payload) {
+                filter {
+                    eq("id", currentUser.id)
+                }
+            }
     }
 
     private inline fun <T> safeResult(block: () -> T): Result<T> {

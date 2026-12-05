@@ -31,6 +31,11 @@ enum class NasabahNavTab {
     PROFILE,
 }
 
+enum class AdminNavTab {
+    DASHBOARD,
+    PROFILE,
+}
+
 @Composable
 fun EcoBankNasabahBottomBar(
     selectedTab: NasabahNavTab,
@@ -112,6 +117,67 @@ fun EcoBankNasabahBottomBar(
             NavigationBarItem(
                 selected = selectedTab == NasabahNavTab.PROFILE,
                 onClick = { if (selectedTab != NasabahNavTab.PROFILE) onNavigateToProfile() },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = "Profil",
+                    )
+                },
+                label = {
+                    Text(
+                        text = "Profil",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                },
+                colors = itemColors,
+            )
+        }
+    }
+}
+
+@Composable
+fun EcoBankAdminBottomBar(
+    selectedTab: AdminNavTab,
+    onNavigateToDashboard: () -> Unit,
+    onNavigateToProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 1.dp, color = OutlineBorder)
+        NavigationBar(
+            containerColor = CardSurface,
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        ) {
+            val itemColors = NavigationBarItemDefaults.colors(
+                selectedIconColor = PrimaryGreen,
+                selectedTextColor = PrimaryGreen,
+                unselectedIconColor = TextSecondary,
+                unselectedTextColor = TextSecondary,
+                indicatorColor = Color.Transparent,
+            )
+
+            NavigationBarItem(
+                selected = selectedTab == AdminNavTab.DASHBOARD,
+                onClick = { if (selectedTab != AdminNavTab.DASHBOARD) onNavigateToDashboard() },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Dashboard,
+                        contentDescription = "Dashboard",
+                    )
+                },
+                label = {
+                    Text(
+                        text = "Dashboard",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                },
+                colors = itemColors,
+            )
+
+            NavigationBarItem(
+                selected = selectedTab == AdminNavTab.PROFILE,
+                onClick = { if (selectedTab != AdminNavTab.PROFILE) onNavigateToProfile() },
                 icon = {
                     Icon(
                         imageVector = Icons.Outlined.Person,
