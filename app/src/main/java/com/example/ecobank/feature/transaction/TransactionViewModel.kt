@@ -25,39 +25,71 @@ class TransactionViewModel(
 
     private var loadDepositsJob: Job? = null
     private var loadDetailJob: Job? = null
+    private var hasLoadedDepositsOnce: Boolean = false
 
     fun loadUserDeposits() {
+        fetchUserDeposits(isPullToRefresh = false)
+    }
+
+    fun onPullToRefresh() {
+        fetchUserDeposits(isPullToRefresh = true)
+    }
+
+    private fun fetchUserDeposits(isPullToRefresh: Boolean) {
+        if (!isPullToRefresh && loadDepositsJob?.isActive == true) return
+
         loadDepositsJob?.cancel()
         loadDepositsJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val isInitialLoad = !hasLoadedDepositsOnce
+            _uiState.update { state ->
+                when {
+                    isPullToRefresh -> state.copy(isRefreshing = true, errorMessage = null)
+                    isInitialLoad -> state.copy(isLoading = true, errorMessage = null)
+                    // Silent ON_RESUME refresh: pertahankan daftar lama tanpa loading fullscreen.
+                    else -> state
+                }
+            }
+
             try {
                 wasteRepository.getUserDeposits(limit = null)
                     .onSuccess { deposits ->
+                        hasLoadedDepositsOnce = true
                         val uiItems = deposits.map { it.toUiModel() }
                         _uiState.update { state ->
                             state.copy(
                                 allDeposits = uiItems,
                                 filteredDeposits = applyFilter(uiItems, state.selectedFilter),
                                 isLoading = false,
+                                isRefreshing = false,
                                 errorMessage = null,
                             )
                         }
                     }
                     .onFailure { error ->
-                        _uiState.update {
-                            it.copy(
+                        _uiState.update { state ->
+                            state.copy(
                                 isLoading = false,
-                                errorMessage = error.message ?: "Gagal memuat riwayat setoran.",
+                                isRefreshing = false,
+                                errorMessage = if (hasLoadedDepositsOnce) {
+                                    state.errorMessage
+                                } else {
+                                    error.message ?: "Gagal memuat riwayat setoran."
+                                },
                             )
                         }
                     }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Gagal memuat riwayat setoran.",
+                        isRefreshing = false,
+                        errorMessage = if (hasLoadedDepositsOnce) {
+                            state.errorMessage
+                        } else {
+                            e.message ?: "Gagal memuat riwayat setoran."
+                        },
                     )
                 }
             }

@@ -19,5 +19,6 @@ data class DashboardUiState(
     val totalTransactionsCount: Int = 0,
     val recentDeposits: List<RecentDepositUiModel> = emptyList(),
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
 )

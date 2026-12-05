@@ -34,12 +34,19 @@ import androidx.compose.material.icons.outlined.Recycling
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +61,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ecobank.R
 import com.example.ecobank.ui.common.FormatUtils
 import com.example.ecobank.ui.components.DepositHistoryCard
@@ -71,10 +81,12 @@ import com.example.ecobank.ui.theme.SoftSlateContainer
 import com.example.ecobank.ui.theme.TextPrimary
 import com.example.ecobank.ui.theme.TextSecondary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     uiState: DashboardUiState,
     onRefresh: () -> Unit,
+    onPullToRefresh: () -> Unit,
     onNavigateToDeposit: () -> Unit,
     onNavigateToTransactions: () -> Unit,
     onNavigateToTransactionDetail: (String) -> Unit,
@@ -82,6 +94,23 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     onNotificationClick: () -> Unit = {},
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnRefresh by rememberUpdatedState(onRefresh)
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                currentOnRefresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val pullToRefreshState = rememberPullToRefreshState()
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = BackgroundSurface,
@@ -96,11 +125,23 @@ fun DashboardScreen(
             )
         },
     ) { innerPadding ->
-        Box(
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = onPullToRefresh,
+            state = pullToRefreshState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = uiState.isRefreshing,
+                    color = PrimaryGreen,
+                    containerColor = CardSurface,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
         ) {
             when {
                 uiState.isLoading -> {
