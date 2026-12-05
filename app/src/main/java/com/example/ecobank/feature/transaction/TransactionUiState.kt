@@ -28,6 +28,7 @@ data class TransactionUiState(
     val selectedFilter: DepositFilter = DepositFilter.ALL,
     val selectedDepositDetail: DepositItemUiModel? = null,
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isLoadingDetail: Boolean = false,
     val errorMessage: String? = null,
 )

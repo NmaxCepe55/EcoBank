@@ -103,6 +103,7 @@ fun AppNavigation(
             DashboardScreen(
                 uiState = dashboardUiState,
                 onRefresh = dashboardViewModel::refreshDashboard,
+                onPullToRefresh = dashboardViewModel::onPullToRefresh,
                 onNavigateToDeposit = {
                     navController.navigate(Screen.Deposit.route)
                 },
@@ -145,14 +146,11 @@ fun AppNavigation(
             val transactionViewModel: TransactionViewModel = viewModel(factory = AppViewModelProvider.Factory)
             val transactionUiState by transactionViewModel.uiState.collectAsStateWithLifecycle()
 
-            LaunchedEffect(Unit) {
-                transactionViewModel.loadUserDeposits()
-            }
-
             TransactionScreen(
                 uiState = transactionUiState,
                 onFilterSelected = transactionViewModel::onFilterSelected,
-                onRetry = transactionViewModel::loadUserDeposits,
+                onRefresh = transactionViewModel::loadUserDeposits,
+                onPullToRefresh = transactionViewModel::onPullToRefresh,
                 onNavigateToDashboard = {
                     navController.navigate(Screen.Dashboard.route) {
                         popUpTo(Screen.Dashboard.route) { inclusive = false }

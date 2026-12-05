@@ -32,15 +32,34 @@ class DashboardViewModel(
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var hasLoadedOnce: Boolean = false
 
     init {
         refreshDashboard()
     }
 
     fun refreshDashboard() {
+        loadDashboard(isPullToRefresh = false)
+    }
+
+    fun onPullToRefresh() {
+        loadDashboard(isPullToRefresh = true)
+    }
+
+    private fun loadDashboard(isPullToRefresh: Boolean) {
+        if (!isPullToRefresh && loadJob?.isActive == true) return
+
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val isInitialLoad = !hasLoadedOnce
+            _uiState.update { state ->
+                when {
+                    isPullToRefresh -> state.copy(isRefreshing = true, errorMessage = null)
+                    isInitialLoad -> state.copy(isLoading = true, errorMessage = null)
+                    // Silent ON_RESUME refresh: pertahankan data yang sudah ada tanpa loading fullscreen.
+                    else -> state
+                }
+            }
 
             try {
                 val (profileResult, balanceResult, recentDepositsResult, allDepositsResult) = coroutineScope {
@@ -65,10 +84,15 @@ class DashboardViewModel(
                     ?: allDepositsResult.exceptionOrNull()
 
                 if (firstError != null) {
-                    _uiState.update {
-                        it.copy(
+                    _uiState.update { state ->
+                        state.copy(
                             isLoading = false,
-                            errorMessage = firstError.message ?: "Gagal memuat data dashboard.",
+                            isRefreshing = false,
+                            errorMessage = if (hasLoadedOnce) {
+                                state.errorMessage
+                            } else {
+                                firstError.message ?: "Gagal memuat data dashboard."
+                            },
                         )
                     }
                     return@launch
@@ -108,6 +132,7 @@ class DashboardViewModel(
                         )
                     }
 
+                hasLoadedOnce = true
                 _uiState.update {
                     it.copy(
                         userName = resolvedName,
@@ -117,16 +142,22 @@ class DashboardViewModel(
                         totalTransactionsCount = allDeposits.size,
                         recentDeposits = recentDepositItems,
                         isLoading = false,
+                        isRefreshing = false,
                         errorMessage = null,
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Terjadi kesalahan saat memuat dashboard.",
+                        isRefreshing = false,
+                        errorMessage = if (hasLoadedOnce) {
+                            state.errorMessage
+                        } else {
+                            e.message ?: "Terjadi kesalahan saat memuat dashboard."
+                        },
                     )
                 }
             }

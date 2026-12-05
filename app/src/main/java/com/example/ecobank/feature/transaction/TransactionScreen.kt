@@ -17,25 +17,37 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ecobank.ui.components.DepositHistoryCard
 import com.example.ecobank.ui.components.EcoBankNasabahBottomBar
 import com.example.ecobank.ui.components.LoadingIndicator
@@ -49,17 +61,36 @@ import com.example.ecobank.ui.theme.PrimaryGreen
 import com.example.ecobank.ui.theme.TextPrimary
 import com.example.ecobank.ui.theme.TextSecondary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionScreen(
     uiState: TransactionUiState,
     onFilterSelected: (DepositFilter) -> Unit,
-    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
+    onPullToRefresh: () -> Unit,
     onNavigateToDashboard: () -> Unit,
     onNavigateToDeposit: () -> Unit,
     onNavigateToDetail: (depositId: String) -> Unit,
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnRefresh by rememberUpdatedState(onRefresh)
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                currentOnRefresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val pullToRefreshState = rememberPullToRefreshState()
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = BackgroundSurface,
@@ -98,10 +129,22 @@ fun TransactionScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Box(
+                PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = onPullToRefresh,
+                    state = pullToRefreshState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
+                    indicator = {
+                        PullToRefreshDefaults.Indicator(
+                            state = pullToRefreshState,
+                            isRefreshing = uiState.isRefreshing,
+                            color = PrimaryGreen,
+                            containerColor = CardSurface,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    },
                 ) {
                     when {
                         uiState.isLoading -> {
@@ -111,15 +154,19 @@ fun TransactionScreen(
                         uiState.errorMessage != null -> {
                             TransactionErrorState(
                                 message = uiState.errorMessage,
-                                onRetry = onRetry,
-                                modifier = Modifier.fillMaxSize(),
+                                onRetry = onRefresh,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState()),
                             )
                         }
 
                         uiState.filteredDeposits.isEmpty() -> {
                             TransactionEmptyState(
                                 selectedFilter = uiState.selectedFilter,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState()),
                             )
                         }
 
