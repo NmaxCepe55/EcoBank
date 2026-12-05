@@ -19,6 +19,7 @@ import com.example.ecobank.feature.auth.LoginScreen
 import com.example.ecobank.feature.auth.RegisterScreen
 import com.example.ecobank.feature.dashboard.AdminDashboardScreen
 import com.example.ecobank.feature.dashboard.AdminVerifyScreen
+import com.example.ecobank.feature.dashboard.AdminViewModel
 import com.example.ecobank.feature.dashboard.DashboardScreen
 import com.example.ecobank.feature.dashboard.DashboardViewModel
 import com.example.ecobank.feature.dashboard.ProfileScreen
@@ -236,15 +237,19 @@ fun AppNavigation(
 
         // Dashboard Admin
         composable(Screen.AdminDashboard.route) {
+            val adminViewModel: AdminViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val adminUiState by adminViewModel.uiState.collectAsStateWithLifecycle()
+
             AdminDashboardScreen(
+                uiState = adminUiState,
+                onRefresh = { adminViewModel.loadAdminDeposits(isRefresh = false) },
+                onPullToRefresh = { adminViewModel.loadAdminDeposits(isRefresh = true) },
+                onFilterSelected = adminViewModel::onFilterSelected,
                 onNavigateToVerify = { depositId ->
                     navController.navigate(Screen.AdminVerify.createRoute(depositId))
                 },
-                onLogout = {
-                    authViewModel.logout()
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(0) { inclusive = true }
-                    }
+                onNavigateToProfile = {
+                    navController.navigate(Screen.Profile.route)
                 },
             )
         }
@@ -255,8 +260,21 @@ fun AppNavigation(
             arguments = listOf(navArgument("depositId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val depositId = backStackEntry.arguments?.getString("depositId") ?: ""
+            val adminViewModel: AdminViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val adminUiState by adminViewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(depositId) {
+                adminViewModel.loadDepositDetail(depositId)
+            }
+
             AdminVerifyScreen(
-                depositId = depositId,
+                uiState = adminUiState,
+                onNotesChanged = adminViewModel::onNotesChanged,
+                onAppendQuickNote = adminViewModel::appendQuickNote,
+                onApproveClick = { adminViewModel.approveDeposit(depositId) },
+                onRejectClick = { adminViewModel.rejectDeposit(depositId) },
+                onRetry = { adminViewModel.loadDepositDetail(depositId) },
+                onClearMessages = adminViewModel::clearMessages,
                 onNavigateBack = {
                     navController.navigateUp()
                 },

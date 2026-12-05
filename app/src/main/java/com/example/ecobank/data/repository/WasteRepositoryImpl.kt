@@ -1,6 +1,7 @@
 package com.example.ecobank.data.repository
 
 import com.example.ecobank.data.model.DepositStatus
+import com.example.ecobank.data.model.Profile
 import com.example.ecobank.data.model.WasteCategory
 import com.example.ecobank.data.model.WasteDeposit
 import com.example.ecobank.data.remote.SupabaseClientProvider
@@ -17,6 +18,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -226,12 +228,120 @@ class WasteRepositoryImpl(
         depositId: String,
         status: String,
         notes: String?,
+    ): Result<Unit> = verifyDeposit(depositId = depositId, newStatus = status, notes = notes)
+
+    override suspend fun getAllDepositsForAdmin(): Result<List<AdminDepositItem>> = safeResult {
+        client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi admin tidak ditemukan. Silakan masuk kembali.")
+
+        val deposits = client.postgrest["waste_deposits"]
+            .select {
+                order(column = "created_at", order = Order.DESCENDING)
+            }
+            .decodeList<WasteDeposit>()
+
+        if (deposits.isEmpty()) {
+            return@safeResult emptyList()
+        }
+
+        val profilesMap = runCatching {
+            client.postgrest["profiles"]
+                .select()
+                .decodeList<Profile>()
+                .associateBy { it.id }
+        }.getOrDefault(emptyMap())
+
+        val categoryMap = getAllCategories().getOrThrow().associateBy { it.id }
+
+        deposits.map { deposit ->
+            val profile = profilesMap[deposit.userId]
+            val nasabahName = profile?.fullName?.takeIf { it.isNotBlank() }
+                ?: profile?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                ?: DEFAULT_NASABAH_NAME
+
+            AdminDepositItem(
+                deposit = deposit,
+                nasabahName = nasabahName,
+                categoryName = categoryMap[deposit.categoryId]?.name ?: DEFAULT_CATEGORY_NAME,
+                resolvedImageUrl = getWasteImageUrl(deposit.imageUrl),
+            )
+        }
+    }
+
+    override suspend fun getDepositDetailForAdmin(depositId: String): Result<AdminDepositItem> = safeResult {
+        require(depositId.isNotBlank()) { "ID setoran tidak valid." }
+
+        client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi admin tidak ditemukan. Silakan masuk kembali.")
+
+        val deposit = client.postgrest["waste_deposits"]
+            .select {
+                filter {
+                    eq("id", depositId)
+                }
+                limit(1)
+            }
+            .decodeSingleOrNull<WasteDeposit>()
+            ?: throw NoSuchElementException("Data setoran tidak ditemukan.")
+
+        val profile = runCatching {
+            client.postgrest["profiles"]
+                .select {
+                    filter {
+                        eq("id", deposit.userId)
+                    }
+                    limit(1)
+                }
+                .decodeSingleOrNull<Profile>()
+        }.getOrNull()
+
+        val category = client.postgrest["waste_categories"]
+            .select {
+                filter {
+                    eq("id", deposit.categoryId)
+                }
+                limit(1)
+            }
+            .decodeSingleOrNull<WasteCategory>()
+
+        val nasabahName = profile?.fullName?.takeIf { it.isNotBlank() }
+            ?: profile?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+            ?: DEFAULT_NASABAH_NAME
+
+        AdminDepositItem(
+            deposit = deposit,
+            nasabahName = nasabahName,
+            categoryName = category?.name ?: DEFAULT_CATEGORY_NAME,
+            resolvedImageUrl = getWasteImageUrl(deposit.imageUrl),
+        )
+    }
+
+    override suspend fun verifyDeposit(
+        depositId: String,
+        newStatus: String,
+        notes: String?,
     ): Result<Unit> = safeResult {
+        require(depositId.isNotBlank()) { "ID setoran tidak valid." }
+        require(
+            newStatus == DepositStatus.APPROVED.value || newStatus == DepositStatus.REJECTED.value,
+        ) { "Status verifikasi tidak valid." }
+
+        client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi admin tidak ditemukan. Silakan masuk kembali.")
+
+        val normalizedNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
+        val payload = buildJsonObject {
+            put("status", newStatus)
+            if (normalizedNotes != null) {
+                put("notes", normalizedNotes)
+            } else {
+                put("notes", JsonNull)
+            }
+        }
+
+        // Trigger PostgreSQL `on_deposit_approved` di Supabase otomatis mencatat transaksi kredit saat status = approved.
         client.postgrest["waste_deposits"]
-            .update({
-                set("status", status)
-                notes?.let { set("notes", it) }
-            }) {
+            .update(payload) {
                 filter {
                     eq("id", depositId)
                 }
@@ -266,5 +376,6 @@ class WasteRepositoryImpl(
     companion object {
         private const val WASTE_IMAGES_BUCKET = "waste-images"
         private const val DEFAULT_CATEGORY_NAME = "Setoran Sampah"
+        private const val DEFAULT_NASABAH_NAME = "Nasabah"
     }
 }
