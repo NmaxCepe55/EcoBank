@@ -1,39 +1,315 @@
 package com.example.ecobank.feature.transaction
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.ecobank.ui.components.DepositHistoryCard
+import com.example.ecobank.ui.components.EcoBankNasabahBottomBar
+import com.example.ecobank.ui.components.LoadingIndicator
+import com.example.ecobank.ui.components.NasabahNavTab
+import com.example.ecobank.ui.theme.BackgroundSurface
+import com.example.ecobank.ui.theme.CardSurface
+import com.example.ecobank.ui.theme.ErrorRed
+import com.example.ecobank.ui.theme.OnPrimaryWhite
+import com.example.ecobank.ui.theme.OutlineBorder
+import com.example.ecobank.ui.theme.PrimaryGreen
+import com.example.ecobank.ui.theme.TextPrimary
+import com.example.ecobank.ui.theme.TextSecondary
 
 @Composable
 fun TransactionScreen(
+    uiState: TransactionUiState,
+    onFilterSelected: (DepositFilter) -> Unit,
+    onRetry: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
+    onNavigateToDeposit: () -> Unit,
     onNavigateToDetail: (depositId: String) -> Unit,
+    onNavigateToProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = BackgroundSurface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            EcoBankNasabahBottomBar(
+                selectedTab = NasabahNavTab.HISTORY,
+                onNavigateToDashboard = onNavigateToDashboard,
+                onNavigateToDeposit = onNavigateToDeposit,
+                onNavigateToHistory = {},
+                onNavigateToProfile = onNavigateToProfile,
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 560.dp),
+            ) {
+                TransactionTopBar()
+
+                HorizontalDivider(thickness = 1.dp, color = OutlineBorder)
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                DepositFilterRow(
+                    selectedFilter = uiState.selectedFilter,
+                    onFilterSelected = onFilterSelected,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    when {
+                        uiState.isLoading -> {
+                            LoadingIndicator(modifier = Modifier.fillMaxSize())
+                        }
+
+                        uiState.errorMessage != null -> {
+                            TransactionErrorState(
+                                message = uiState.errorMessage,
+                                onRetry = onRetry,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        uiState.filteredDeposits.isEmpty() -> {
+                            TransactionEmptyState(
+                                selectedFilter = uiState.selectedFilter,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = 4.dp,
+                                    bottom = 24.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(
+                                    items = uiState.filteredDeposits,
+                                    key = { it.id },
+                                ) { deposit ->
+                                    DepositHistoryCard(
+                                        categoryName = deposit.categoryName,
+                                        formattedDate = deposit.formattedDate,
+                                        weightKg = deposit.weightKg,
+                                        totalPrice = deposit.totalPrice,
+                                        status = deposit.status,
+                                        onClick = { onNavigateToDetail(deposit.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionTopBar(
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Riwayat Setoran",
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            color = TextPrimary,
+        )
+    }
+}
+
+@Composable
+private fun DepositFilterRow(
+    selectedFilter: DepositFilter,
+    onFilterSelected: (DepositFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(
+            items = DepositFilter.entries,
+            key = { it.name },
+        ) { filter ->
+            val isSelected = filter == selectedFilter
+            Surface(
+                onClick = { onFilterSelected(filter) },
+                color = if (isSelected) PrimaryGreen else CardSurface,
+                shape = CircleShape,
+                border = if (isSelected) null else BorderStroke(1.dp, OutlineBorder),
+                shadowElevation = 0.dp,
+            ) {
+                Text(
+                    text = filter.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) OnPrimaryWhite else TextPrimary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionEmptyState(
+    selectedFilter: DepositFilter,
+    modifier: Modifier = Modifier,
+) {
+    val title = if (selectedFilter == DepositFilter.ALL) {
+        "Belum ada riwayat setoran"
+    } else {
+        "Belum ada setoran ${selectedFilter.label}"
+    }
+    val subtitle = if (selectedFilter == DepositFilter.ALL) {
+        "Setoran sampah Anda akan muncul di sini setelah dicatat."
+    } else {
+        "Tidak ditemukan setoran dengan status ${selectedFilter.label}."
+    }
+
+    Box(
+        modifier = modifier.padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = CardSurface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, OutlineBorder),
+            shadowElevation = 0.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.History,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(36.dp),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionErrorState(
+    message: String,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = modifier.padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = "Riwayat Transaksi",
-            style = MaterialTheme.typography.headlineMedium,
+        Icon(
+            imageVector = Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = ErrorRed,
+            modifier = Modifier.size(44.dp),
         )
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(onClick = { onNavigateToDetail("sample-deposit-123") }) {
-            Text(text = "Lihat Detail Transaksi (Sample)")
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Gagal Memuat Riwayat",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PrimaryGreen,
+                contentColor = OnPrimaryWhite,
+            ),
+        ) {
+            Text(
+                text = "Muat Ulang",
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }

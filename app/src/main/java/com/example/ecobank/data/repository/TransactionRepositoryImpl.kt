@@ -38,6 +38,23 @@ class TransactionRepositoryImpl(
             .decodeList<Transaction>()
     }
 
+    override suspend fun getTransactionByDepositId(depositId: String): Result<Transaction?> = safeResult {
+        require(depositId.isNotBlank()) { "ID setoran tidak valid." }
+
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
+
+        client.postgrest["transactions"]
+            .select {
+                filter {
+                    eq("deposit_id", depositId)
+                    eq("user_id", currentUser.id)
+                }
+                limit(1)
+            }
+            .decodeSingleOrNull<Transaction>()
+    }
+
     override suspend fun getCurrentUserBalance(): Result<Double> = safeResult {
         val currentUser = client.auth.currentUserOrNull()
             ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")

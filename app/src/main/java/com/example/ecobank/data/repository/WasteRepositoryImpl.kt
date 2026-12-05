@@ -8,15 +8,15 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
 import io.ktor.client.request.header
+import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -113,6 +113,90 @@ class WasteRepositoryImpl(
             .decodeList<WasteDeposit>()
     }
 
+    override suspend fun getUserDeposits(limit: Int?): Result<List<DepositWithCategory>> = safeResult {
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
+
+        val deposits = client.postgrest["waste_deposits"]
+            .select {
+                filter {
+                    eq("user_id", currentUser.id)
+                }
+                order(column = "created_at", order = Order.DESCENDING)
+                if (limit != null && limit > 0) {
+                    limit(limit.toLong())
+                }
+            }
+            .decodeList<WasteDeposit>()
+
+        if (deposits.isEmpty()) {
+            return@safeResult emptyList()
+        }
+
+        val categoryMap = getAllCategories().getOrThrow().associateBy { it.id }
+
+        deposits.map { deposit ->
+            DepositWithCategory(
+                deposit = deposit,
+                categoryName = categoryMap[deposit.categoryId]?.name ?: DEFAULT_CATEGORY_NAME,
+            )
+        }
+    }
+
+    override suspend fun getDepositDetail(depositId: String): Result<DepositWithCategory> = safeResult {
+        require(depositId.isNotBlank()) { "ID setoran tidak valid." }
+
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
+
+        val deposit = client.postgrest["waste_deposits"]
+            .select {
+                filter {
+                    eq("id", depositId)
+                    eq("user_id", currentUser.id)
+                }
+                limit(1)
+            }
+            .decodeSingleOrNull<WasteDeposit>()
+            ?: throw NoSuchElementException("Data setoran tidak ditemukan.")
+
+        val category = client.postgrest["waste_categories"]
+            .select {
+                filter {
+                    eq("id", deposit.categoryId)
+                }
+                limit(1)
+            }
+            .decodeSingleOrNull<WasteCategory>()
+
+        DepositWithCategory(
+            deposit = deposit,
+            categoryName = category?.name ?: DEFAULT_CATEGORY_NAME,
+        )
+    }
+
+    override fun getWasteImageUrl(imagePathOrUrl: String): String {
+        val trimmed = imagePathOrUrl.trim()
+        if (trimmed.isEmpty()) return ""
+        if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            return trimmed
+        }
+
+        val cleanPath = trimmed
+            .removePrefix("/")
+            .removePrefix("$WASTE_IMAGES_BUCKET/")
+        if (cleanPath.isBlank()) return ""
+
+        return runCatching {
+            client.storage.from(WASTE_IMAGES_BUCKET).publicUrl(cleanPath)
+        }.getOrElse {
+            val baseUrl = client.supabaseHttpUrl.removeSuffix("/")
+            "$baseUrl/storage/v1/object/public/$WASTE_IMAGES_BUCKET/$cleanPath"
+        }
+    }
+
     override suspend fun getCurrentUserDeposits(): Result<List<WasteDeposit>> = safeResult {
         val currentUser = client.auth.currentUserOrNull()
             ?: throw IllegalStateException("Sesi pengguna tidak ditemukan. Silakan masuk kembali.")
@@ -128,22 +212,7 @@ class WasteRepositoryImpl(
     }
 
     override suspend fun getCurrentUserDepositsWithCategories(): Result<List<WasteDepositWithCategory>> =
-        safeResult {
-            coroutineScope {
-                val depositsDeferred = async { getCurrentUserDeposits().getOrThrow() }
-                val categoriesDeferred = async { getAllCategories().getOrThrow() }
-
-                val deposits = depositsDeferred.await()
-                val categoryMap = categoriesDeferred.await().associateBy { it.id }
-
-                deposits.map { deposit ->
-                    WasteDepositWithCategory(
-                        deposit = deposit,
-                        categoryName = categoryMap[deposit.categoryId]?.name ?: "Setoran Sampah",
-                    )
-                }
-            }
-        }
+        getUserDeposits(limit = null)
 
     override suspend fun getAllDeposits(): Result<List<WasteDeposit>> = safeResult {
         client.postgrest["waste_deposits"]
@@ -196,5 +265,6 @@ class WasteRepositoryImpl(
 
     companion object {
         private const val WASTE_IMAGES_BUCKET = "waste-images"
+        private const val DEFAULT_CATEGORY_NAME = "Setoran Sampah"
     }
 }
