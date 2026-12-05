@@ -20,11 +20,16 @@ object AppViewModelProvider {
         initializer {
             DashboardViewModel(
                 profileRepository = ecoBankApplication().container.profileRepository,
+                wasteRepository = ecoBankApplication().container.wasteRepository,
+                transactionRepository = ecoBankApplication().container.transactionRepository,
             )
         }
         initializer {
+            val app = ecoBankApplication()
             DepositViewModel(
-                wasteRepository = ecoBankApplication().container.wasteRepository,
+                application = app,
+                wasteRepository = app.container.wasteRepository,
+                authRepository = app.container.authRepository,
             )
         }
         initializer {

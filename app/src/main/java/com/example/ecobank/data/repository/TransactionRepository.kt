@@ -7,6 +7,8 @@ import com.example.ecobank.data.model.Transaction
  */
 interface TransactionRepository {
     suspend fun getUserTransactions(userId: String): Result<List<Transaction>>
+    suspend fun getCurrentUserTransactions(): Result<List<Transaction>>
+    suspend fun getCurrentUserBalance(): Result<Double>
     suspend fun getAllTransactions(): Result<List<Transaction>>
     suspend fun createTransaction(transaction: Transaction): Result<Transaction>
 }

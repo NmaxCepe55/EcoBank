@@ -99,18 +99,21 @@ fun AppNavigation(
         // Dashboard Nasabah
         composable(Screen.Dashboard.route) {
             val dashboardViewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val dashboardUiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
             DashboardScreen(
+                uiState = dashboardUiState,
+                onRefresh = dashboardViewModel::refreshDashboard,
                 onNavigateToDeposit = {
                     navController.navigate(Screen.Deposit.route)
                 },
                 onNavigateToTransactions = {
                     navController.navigate(Screen.Transaction.route)
                 },
+                onNavigateToTransactionDetail = { depositId ->
+                    navController.navigate(Screen.TransactionDetail.createRoute(depositId))
+                },
                 onNavigateToProfile = {
                     navController.navigate(Screen.Profile.route)
-                },
-                onNavigateToAdminDashboard = {
-                    navController.navigate(Screen.AdminDashboard.route)
                 },
             )
         }
@@ -118,9 +121,21 @@ fun AppNavigation(
         // Setor Sampah (Deposit)
         composable(Screen.Deposit.route) {
             val depositViewModel: DepositViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val depositUiState by depositViewModel.uiState.collectAsStateWithLifecycle()
             DepositScreen(
+                uiState = depositUiState,
+                onCategorySelected = depositViewModel::onCategorySelected,
+                onWeightChanged = depositViewModel::onWeightInputChanged,
+                onImageSelected = depositViewModel::onImageSelected,
+                onNotesChanged = depositViewModel::onNotesChanged,
+                onRetryLoadCategories = depositViewModel::loadActiveCategories,
+                onSubmitClick = depositViewModel::submitDeposit,
+                onConsumeSuccess = depositViewModel::consumeSuccess,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
                 onDepositSubmitted = {
-                    navController.navigateUp()
+                    navController.popBackStack()
                 },
             )
         }
