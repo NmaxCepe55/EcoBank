@@ -22,6 +22,7 @@ import com.example.ecobank.feature.dashboard.AdminVerifyScreen
 import com.example.ecobank.feature.dashboard.DashboardScreen
 import com.example.ecobank.feature.dashboard.DashboardViewModel
 import com.example.ecobank.feature.dashboard.ProfileScreen
+import com.example.ecobank.feature.dashboard.ProfileViewModel
 import com.example.ecobank.feature.deposit.DepositScreen
 import com.example.ecobank.feature.deposit.DepositViewModel
 import com.example.ecobank.feature.transaction.TransactionDetailScreen
@@ -191,16 +192,43 @@ fun AppNavigation(
             )
         }
 
-        // Profil User
+        // Profil User (Reusable Nasabah & Admin)
         composable(Screen.Profile.route) {
+            val profileViewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+
             ProfileScreen(
-                onNavigateBack = {
-                    navController.navigateUp()
-                },
-                onLogout = {
-                    authViewModel.logout()
+                uiState = profileUiState,
+                onFullNameChanged = profileViewModel::onFullNameChanged,
+                onPhoneChanged = profileViewModel::onPhoneChanged,
+                onSaveClick = profileViewModel::saveProfile,
+                onLogoutConfirm = profileViewModel::logout,
+                onRetry = profileViewModel::loadProfile,
+                onClearMessages = profileViewModel::clearMessages,
+                onLogoutSuccess = {
+                    authViewModel.clearSessionState()
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
+                    }
+                },
+                onNavigateToDashboard = {
+                    navController.navigate(Screen.Dashboard.route) {
+                        popUpTo(Screen.Dashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToDeposit = {
+                    navController.navigate(Screen.Deposit.route)
+                },
+                onNavigateToTransactions = {
+                    navController.navigate(Screen.Transaction.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToAdminDashboard = {
+                    navController.navigate(Screen.AdminDashboard.route) {
+                        popUpTo(Screen.AdminDashboard.route) { inclusive = false }
+                        launchSingleTop = true
                     }
                 },
             )

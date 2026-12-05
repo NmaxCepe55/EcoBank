@@ -125,6 +125,10 @@ class AuthRepositoryImpl(
         )
     }
 
+    override fun getCurrentUserEmail(): String? {
+        return client.auth.currentUserOrNull()?.email
+    }
+
     private fun mapErrorMessage(e: Exception): String {
         val message = e.message ?: ""
         return when {

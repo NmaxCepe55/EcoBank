@@ -294,14 +294,18 @@ class AuthViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             authRepository.logout()
-            _uiState.update {
-                AuthUiState(
-                    isCheckingSession = false,
-                    currentUserProfile = null,
-                    userRole = null,
-                    authState = UiState.Idle,
-                )
-            }
+            clearSessionState()
+        }
+    }
+
+    fun clearSessionState() {
+        _uiState.update {
+            AuthUiState(
+                isCheckingSession = false,
+                currentUserProfile = null,
+                userRole = null,
+                authState = UiState.Idle,
+            )
         }
     }
 

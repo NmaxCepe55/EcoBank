@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.ecobank.EcoBankApp
 import com.example.ecobank.feature.auth.AuthViewModel
 import com.example.ecobank.feature.dashboard.DashboardViewModel
+import com.example.ecobank.feature.dashboard.ProfileViewModel
 import com.example.ecobank.feature.deposit.DepositViewModel
 import com.example.ecobank.feature.transaction.TransactionViewModel
 
@@ -35,6 +36,12 @@ object AppViewModelProvider {
         initializer {
             TransactionViewModel(
                 wasteRepository = ecoBankApplication().container.wasteRepository,
+            )
+        }
+        initializer {
+            ProfileViewModel(
+                profileRepository = ecoBankApplication().container.profileRepository,
+                authRepository = ecoBankApplication().container.authRepository,
             )
         }
     }

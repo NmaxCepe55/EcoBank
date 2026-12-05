@@ -11,4 +11,5 @@ interface AuthRepository {
     suspend fun logout(): Result<Unit>
     suspend fun getCurrentUserProfile(): Result<Profile?>
     suspend fun getCurrentUser(): Result<Profile?> = getCurrentUserProfile()
+    fun getCurrentUserEmail(): String?
 }
