@@ -14,6 +14,7 @@ sealed class Screen(val route: String) {
     }
     data object Profile : Screen("profile")
     data object AdminDashboard : Screen("admin/dashboard")
+    data object AdminWasteCategories : Screen("admin/categories")
     data object AdminVerify : Screen("admin/verify/{depositId}") {
         fun createRoute(depositId: String) = "admin/verify/$depositId"
     }
