@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +90,7 @@ fun AdminDashboardScreen(
     onNavigateToCategories: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToSupport: () -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnRefresh by rememberUpdatedState(onRefresh)
@@ -172,7 +174,9 @@ fun AdminDashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         item(key = "admin_top_bar") {
-                            AdminTopBar()
+                            AdminTopBar(
+                                onSupportClick = onNavigateToSupport,
+                            )
                         }
 
                         item(key = "admin_hero_summary") {
@@ -216,6 +220,7 @@ fun AdminDashboardScreen(
 
 @Composable
 private fun AdminTopBar(
+    onSupportClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -262,6 +267,34 @@ private fun AdminTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Surface(
+            onClick = onSupportClick,
+            color = CardSurface,
+            shape = CircleShape,
+            border = BorderStroke(1.dp, OutlineBorder),
+            shadowElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SupportAgent,
+                    contentDescription = "Tiket Kendala",
+                    tint = PrimaryGreen,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Kendala",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextPrimary,
+                )
+            }
         }
     }
 }

@@ -13,6 +13,7 @@ sealed class Screen(val route: String) {
         fun createRoute(depositId: String) = "transaction/detail/$depositId"
     }
     data object Profile : Screen("profile")
+    data object Support : Screen("support")
     data object AdminDashboard : Screen("admin/dashboard")
     data object AdminWasteCategories : Screen("admin/categories")
     data object AdminVerify : Screen("admin/verify/{depositId}") {

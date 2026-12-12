@@ -32,6 +32,7 @@ com.example.ecobank/
 │   ├── auth/                # Login, Register, AuthViewModel, AuthUiState
 │   ├── deposit/             # Deposit Form, Image Picker/Upload, DepositViewModel
 │   ├── transaction/         # Transaction History, Detail, TransactionViewModel
+│   ├── support/             # Support Tickets, Issue Report Form, SupportViewModel
 │   └── dashboard/           # Customer Dashboard, Profile, Admin Verification View
 ├── navigation/              # AppNavigation, Routes, NavHost
 └── ui/
@@ -48,6 +49,7 @@ com.example.ecobank/
 - **User Role:** `nasabah`, `admin`
 - **Deposit Status:** `pending`, `approved`, `rejected`
 - **Transaction Type:** `deposit_credit`
+- **Support Ticket Status:** `open`, `resolved`
 
 ### Core Tables & Kotlin Data Classes
 1. **Profiles (`profiles`)**
@@ -84,6 +86,14 @@ com.example.ecobank/
    - `type`: String ("deposit_credit")
    - `created_at`: String / Instant
 
+5. **Support Tickets (`support_tickets`)**
+   - `id`: UUID (PK)
+   - `user_id`: UUID (FK `profiles.id`)
+   - `subject`: String
+   - `description`: String
+   - `status`: String ("open" | "resolved")
+   - `created_at`: String / Instant
+
 ---
 
 ## 5. Coding Standards & Rules
@@ -93,11 +103,11 @@ com.example.ecobank/
 - **State Hoisting:** Pass state down and callbacks up (`onEvent: (DepositUiEvent) -> Unit`).
 - **Performance:** Use `remember` and `derivedStateOf` where appropriate to prevent unnecessary recomposition.
 - **UI State Representation:** Represent UI states explicitly using `StateFlow<T>`.
-- **Mandatory Lazy Lists for Read Views:** Seluruh tampilan yang bersifat *read* atau menampilkan daftar/koleksi data dari database (seperti kategori sampah, riwayat setoran, dan daftar transaksi) **WAJIB** menggunakan `LazyColumn` atau `LazyRow` dengan `key` yang unik (misalnya `key = { it.id }`), bukan `Column` biasa dengan `verticalScroll`.
+- **Mandatory Lazy Lists for Read Views:** Seluruh tampilan yang bersifat *read* atau menampilkan daftar/koleksi data dari database (seperti kategori sampah, riwayat setoran, daftar transaksi, dan tiket kendala) **WAJIB** menggunakan `LazyColumn` atau `LazyRow` dengan `key` yang unik (misalnya `key = { it.id }`), bukan `Column` biasa dengan `verticalScroll`.
 
 ### Design System & Layout Rules (`DESIGN_SYSTEM.md`)
 - **Mandatory Theme Tokens:** Every feature and UI component MUST use the official color and typography tokens from `com.example.ecobank.ui.theme` (`Color.kt`, `Type.kt`, `Theme.kt`) and `MaterialTheme.colorScheme` / `MaterialTheme.typography`. Hardcoding hex colors (e.g., `Color(0xFF...)`) or arbitrary `sp`/`dp` values inside feature Composables is strictly forbidden.
-- **Semantic Status Colors:** Always use `StatusPendingContainer`/`StatusPendingContent`, `StatusApprovedContainer`/`StatusApprovedContent`, and `StatusRejectedContainer`/`StatusRejectedContent` for deposit status badges.
+- **Semantic Status Colors:** Always use `StatusPendingContainer`/`StatusPendingContent`, `StatusApprovedContainer`/`StatusApprovedContent`, and `StatusRejectedContainer`/`StatusRejectedContent` for deposit status badges (for `support_tickets`, map `open` to `StatusPending*` and `resolved` to `StatusApproved*`).
 - **Layout & Spacing Compliance:** Strictly follow all layout rules in `DESIGN_SYSTEM.md`:
   - Horizontal screen margin: `20.dp` on both left and right sides.
   - Vertical stack rhythm: `16.dp` between cards/modules (using the `4.dp`, `8.dp`, `12.dp`, `16.dp`, `20.dp`, `24.dp` scale).

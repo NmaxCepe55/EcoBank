@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Recycling
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,6 +93,7 @@ fun DashboardScreen(
     onNavigateToTransactionDetail: (String) -> Unit,
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToSupport: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -231,6 +233,12 @@ fun DashboardScreen(
 
                         item(key = "verified_weighing_banner") {
                             VerifiedWeighingBanner()
+                        }
+
+                        item(key = "support_shortcut_card") {
+                            DashboardSupportCard(
+                                onClick = onNavigateToSupport,
+                            )
                         }
                     }
                 }
@@ -659,6 +667,67 @@ private fun VerifiedWeighingBanner(
                     color = TextSecondary,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DashboardSupportCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        color = CardSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, OutlineBorder),
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(color = SoftSlateContainer, shape = RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SupportAgent,
+                    contentDescription = null,
+                    tint = PrimaryGreen,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Laporan Kendala",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = TextPrimary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Ajukan kendala transaksi atau pantau status tiket",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Buka Laporan Kendala",
+                tint = TextSecondary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

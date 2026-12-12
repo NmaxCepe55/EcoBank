@@ -28,6 +28,8 @@ import com.example.ecobank.feature.dashboard.admin.WasteCategoryScreen
 import com.example.ecobank.feature.dashboard.admin.WasteCategoryViewModel
 import com.example.ecobank.feature.deposit.DepositScreen
 import com.example.ecobank.feature.deposit.DepositViewModel
+import com.example.ecobank.feature.support.SupportScreen
+import com.example.ecobank.feature.support.SupportViewModel
 import com.example.ecobank.feature.transaction.TransactionDetailScreen
 import com.example.ecobank.feature.transaction.TransactionScreen
 import com.example.ecobank.feature.transaction.TransactionViewModel
@@ -119,6 +121,11 @@ fun AppNavigation(
                 },
                 onNavigateToProfile = {
                     navController.navigate(Screen.Profile.route)
+                },
+                onNavigateToSupport = {
+                    navController.navigate(Screen.Support.route) {
+                        launchSingleTop = true
+                    }
                 },
             )
         }
@@ -240,6 +247,35 @@ fun AppNavigation(
                         launchSingleTop = true
                     }
                 },
+                onNavigateToSupport = {
+                    navController.navigate(Screen.Support.route) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        // Laporan Kendala (Support Tickets - Nasabah & Admin)
+        composable(Screen.Support.route) {
+            val currentProfile = authUiState.currentUserProfile
+            if (currentProfile == null) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+                return@composable
+            }
+
+            val supportViewModel: SupportViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val supportUiState by supportViewModel.uiState.collectAsStateWithLifecycle()
+
+            SupportScreen(
+                uiState = supportUiState,
+                onEvent = supportViewModel::onEvent,
+                onNavigateBack = {
+                    navController.navigateUp()
+                },
             )
         }
 
@@ -264,6 +300,11 @@ fun AppNavigation(
                 },
                 onNavigateToProfile = {
                     navController.navigate(Screen.Profile.route)
+                },
+                onNavigateToSupport = {
+                    navController.navigate(Screen.Support.route) {
+                        launchSingleTop = true
+                    }
                 },
             )
         }

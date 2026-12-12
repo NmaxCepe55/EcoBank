@@ -65,3 +65,24 @@ enum class TransactionType {
         }
     }
 }
+
+@Serializable
+enum class SupportTicketStatus {
+    @SerialName("open")
+    OPEN,
+
+    @SerialName("resolved")
+    RESOLVED;
+
+    val value: String
+        get() = when (this) {
+            OPEN -> "open"
+            RESOLVED -> "resolved"
+        }
+
+    companion object {
+        fun fromString(status: String?): SupportTicketStatus {
+            return entries.find { it.value.equals(status, ignoreCase = true) } ?: OPEN
+        }
+    }
+}
