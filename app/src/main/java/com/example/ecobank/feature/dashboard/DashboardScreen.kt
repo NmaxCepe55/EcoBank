@@ -93,6 +93,7 @@ fun DashboardScreen(
     onNavigateToTransactionDetail: (String) -> Unit,
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToTransactionHistory: () -> Unit = {},
     onNavigateToSupport: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
 ) {
@@ -196,6 +197,7 @@ fun DashboardScreen(
                                 totalBalance = uiState.totalBalance,
                                 totalWeightKg = uiState.totalWeightKg,
                                 totalTransactionsCount = uiState.totalTransactionsCount,
+                                onClick = onNavigateToTransactionHistory,
                             )
                         }
 
@@ -389,9 +391,11 @@ private fun HeroBalanceCard(
     totalBalance: Long,
     totalWeightKg: Double,
     totalTransactionsCount: Int,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
+        onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         color = PrimaryGreen,
         shape = RoundedCornerShape(16.dp),
@@ -440,14 +444,52 @@ private fun HeroBalanceCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = FormatUtils.formatRupiah(totalBalance),
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = OnPrimaryWhite,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = FormatUtils.formatRupiah(totalBalance),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = OnPrimaryWhite,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Surface(
+                        color = OnPrimaryWhite.copy(alpha = 0.15f),
+                        shape = CircleShape,
+                        shadowElevation = 0.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                start = 12.dp,
+                                end = 8.dp,
+                                top = 6.dp,
+                                bottom = 6.dp,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Mutasi",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OnPrimaryWhite,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Buka Riwayat Transaksi",
+                                tint = OnPrimaryWhite,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             Box(

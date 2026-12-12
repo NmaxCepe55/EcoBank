@@ -26,6 +26,8 @@ import com.example.ecobank.feature.dashboard.ProfileScreen
 import com.example.ecobank.feature.dashboard.ProfileViewModel
 import com.example.ecobank.feature.dashboard.admin.WasteCategoryScreen
 import com.example.ecobank.feature.dashboard.admin.WasteCategoryViewModel
+import com.example.ecobank.feature.deposit.DepositHistoryScreen
+import com.example.ecobank.feature.deposit.DepositHistoryViewModel
 import com.example.ecobank.feature.deposit.DepositScreen
 import com.example.ecobank.feature.deposit.DepositViewModel
 import com.example.ecobank.feature.support.SupportScreen
@@ -114,7 +116,12 @@ fun AppNavigation(
                     navController.navigate(Screen.Deposit.route)
                 },
                 onNavigateToTransactions = {
-                    navController.navigate(Screen.Transaction.route)
+                    navController.navigate(Screen.DepositHistory.route)
+                },
+                onNavigateToTransactionHistory = {
+                    navController.navigate(Screen.Transaction.route) {
+                        launchSingleTop = true
+                    }
                 },
                 onNavigateToTransactionDetail = { depositId ->
                     navController.navigate(Screen.TransactionDetail.createRoute(depositId))
@@ -152,16 +159,16 @@ fun AppNavigation(
             )
         }
 
-        // Riwayat Transaksi
-        composable(Screen.Transaction.route) {
-            val transactionViewModel: TransactionViewModel = viewModel(factory = AppViewModelProvider.Factory)
-            val transactionUiState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+        // Riwayat Setoran (Deposit History)
+        composable(Screen.DepositHistory.route) {
+            val depositHistoryViewModel: DepositHistoryViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val depositHistoryUiState by depositHistoryViewModel.uiState.collectAsStateWithLifecycle()
 
-            TransactionScreen(
-                uiState = transactionUiState,
-                onFilterSelected = transactionViewModel::onFilterSelected,
-                onRefresh = transactionViewModel::loadUserDeposits,
-                onPullToRefresh = transactionViewModel::onPullToRefresh,
+            DepositHistoryScreen(
+                uiState = depositHistoryUiState,
+                onFilterSelected = depositHistoryViewModel::onFilterSelected,
+                onRefresh = depositHistoryViewModel::loadUserDeposits,
+                onPullToRefresh = depositHistoryViewModel::onPullToRefresh,
                 onNavigateToDashboard = {
                     navController.navigate(Screen.Dashboard.route) {
                         popUpTo(Screen.Dashboard.route) { inclusive = false }
@@ -180,22 +187,39 @@ fun AppNavigation(
             )
         }
 
-        // Detail Transaksi
+        // Riwayat Transaksi (Mutasi Saldo Masuk)
+        composable(Screen.Transaction.route) {
+            val transactionViewModel: TransactionViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val transactionUiState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+
+            TransactionScreen(
+                uiState = transactionUiState,
+                onEvent = transactionViewModel::onEvent,
+                onNavigateBack = {
+                    navController.navigateUp()
+                },
+                onTransactionClick = { depositId ->
+                    navController.navigate(Screen.TransactionDetail.createRoute(depositId))
+                },
+            )
+        }
+
+        // Detail Setoran
         composable(
             route = Screen.TransactionDetail.route,
             arguments = listOf(navArgument("depositId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val depositId = backStackEntry.arguments?.getString("depositId") ?: ""
-            val transactionViewModel: TransactionViewModel = viewModel(factory = AppViewModelProvider.Factory)
-            val transactionUiState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+            val depositHistoryViewModel: DepositHistoryViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val depositHistoryUiState by depositHistoryViewModel.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(depositId) {
-                transactionViewModel.loadDepositDetail(depositId)
+                depositHistoryViewModel.loadDepositDetail(depositId)
             }
 
             TransactionDetailScreen(
-                uiState = transactionUiState,
-                onRetry = { transactionViewModel.loadDepositDetail(depositId) },
+                uiState = depositHistoryUiState,
+                onRetry = { depositHistoryViewModel.loadDepositDetail(depositId) },
                 onNavigateBack = {
                     navController.navigateUp()
                 },
@@ -231,7 +255,7 @@ fun AppNavigation(
                     navController.navigate(Screen.Deposit.route)
                 },
                 onNavigateToTransactions = {
-                    navController.navigate(Screen.Transaction.route) {
+                    navController.navigate(Screen.DepositHistory.route) {
                         launchSingleTop = true
                     }
                 },

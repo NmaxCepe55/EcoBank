@@ -2,11 +2,12 @@ package com.example.ecobank.feature.transaction
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ecobank.data.model.DepositStatus
-import com.example.ecobank.data.repository.DepositWithCategory
-import com.example.ecobank.data.repository.WasteRepository
-import com.example.ecobank.data.repository.WasteRepositoryImpl
+import com.example.ecobank.data.model.Transaction
+import com.example.ecobank.data.model.TransactionType
+import com.example.ecobank.data.repository.TransactionRepository
+import com.example.ecobank.data.repository.TransactionRepositoryImpl
 import com.example.ecobank.ui.common.FormatUtils
+import com.example.ecobank.ui.common.UiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,171 +18,124 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 
 class TransactionViewModel(
-    private val wasteRepository: WasteRepository = WasteRepositoryImpl(),
+    private val transactionRepository: TransactionRepository = TransactionRepositoryImpl(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionUiState())
     val uiState: StateFlow<TransactionUiState> = _uiState.asStateFlow()
 
-    private var loadDepositsJob: Job? = null
-    private var loadDetailJob: Job? = null
-    private var hasLoadedDepositsOnce: Boolean = false
+    private var loadJob: Job? = null
+    private var hasLoadedOnce: Boolean = false
 
-    fun loadUserDeposits() {
-        fetchUserDeposits(isPullToRefresh = false)
+    init {
+        loadTransactions(isPullToRefresh = false, isSilent = false)
     }
 
-    fun onPullToRefresh() {
-        fetchUserDeposits(isPullToRefresh = true)
+    fun onEvent(event: TransactionUiEvent) {
+        when (event) {
+            TransactionUiEvent.LoadTransactions -> loadTransactions(isPullToRefresh = false, isSilent = false)
+            TransactionUiEvent.RefreshTransactions -> loadTransactions(isPullToRefresh = true, isSilent = false)
+            TransactionUiEvent.SilentRefresh -> if (hasLoadedOnce) {
+                loadTransactions(isPullToRefresh = false, isSilent = true)
+            }
+            TransactionUiEvent.ClearFeedback -> clearFeedback()
+        }
     }
 
-    private fun fetchUserDeposits(isPullToRefresh: Boolean) {
-        if (!isPullToRefresh && loadDepositsJob?.isActive == true) return
+    private fun loadTransactions(
+        isPullToRefresh: Boolean,
+        isSilent: Boolean,
+    ) {
+        if (!isPullToRefresh && loadJob?.isActive == true) return
 
-        loadDepositsJob?.cancel()
-        loadDepositsJob = viewModelScope.launch {
-            val isInitialLoad = !hasLoadedDepositsOnce
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { state ->
                 when {
-                    isPullToRefresh -> state.copy(isRefreshing = true, errorMessage = null)
-                    isInitialLoad -> state.copy(isLoading = true, errorMessage = null)
-                    // Silent ON_RESUME refresh: pertahankan daftar lama tanpa loading fullscreen.
+                    isPullToRefresh -> state.copy(isRefreshing = true, refreshErrorMessage = null)
+                    !isSilent -> state.copy(transactionsState = UiState.Loading, refreshErrorMessage = null)
                     else -> state
                 }
             }
 
             try {
-                wasteRepository.getUserDeposits(limit = null)
-                    .onSuccess { deposits ->
-                        hasLoadedDepositsOnce = true
-                        val uiItems = deposits.map { it.toUiModel() }
+                transactionRepository.getCurrentUserTransactions()
+                    .onSuccess { transactions ->
+                        hasLoadedOnce = true
+                        val items = transactions
+                            .filter { it.transactionType == TransactionType.DEPOSIT_CREDIT }
+                            .map { it.toUiModel() }
+
                         _uiState.update { state ->
                             state.copy(
-                                allDeposits = uiItems,
-                                filteredDeposits = applyFilter(uiItems, state.selectedFilter),
-                                isLoading = false,
+                                transactionsState = UiState.Success(items),
+                                totalCreditAmount = items.sumOf { it.amountRupiah },
+                                totalTransactionsCount = items.size,
                                 isRefreshing = false,
-                                errorMessage = null,
+                                refreshErrorMessage = null,
                             )
                         }
                     }
                     .onFailure { error ->
-                        _uiState.update { state ->
-                            state.copy(
-                                isLoading = false,
-                                isRefreshing = false,
-                                errorMessage = if (hasLoadedDepositsOnce) {
-                                    state.errorMessage
-                                } else {
-                                    error.message ?: "Gagal memuat riwayat setoran."
-                                },
-                            )
-                        }
+                        handleFailure(
+                            isPullToRefresh = isPullToRefresh,
+                            isSilent = isSilent,
+                            message = error.message ?: "Gagal memuat riwayat transaksi.",
+                        )
                     }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { state ->
-                    state.copy(
-                        isLoading = false,
-                        isRefreshing = false,
-                        errorMessage = if (hasLoadedDepositsOnce) {
-                            state.errorMessage
-                        } else {
-                            e.message ?: "Gagal memuat riwayat setoran."
-                        },
-                    )
-                }
+                handleFailure(
+                    isPullToRefresh = isPullToRefresh,
+                    isSilent = isSilent,
+                    message = e.message ?: "Gagal memuat riwayat transaksi.",
+                )
             }
         }
     }
 
-    fun onFilterSelected(filter: DepositFilter) {
+    private fun handleFailure(
+        isPullToRefresh: Boolean,
+        isSilent: Boolean,
+        message: String,
+    ) {
         _uiState.update { state ->
-            state.copy(
-                selectedFilter = filter,
-                filteredDeposits = applyFilter(state.allDeposits, filter),
-            )
-        }
-    }
-
-    fun loadDepositDetail(depositId: String) {
-        if (depositId.isBlank()) {
-            _uiState.update {
-                it.copy(
-                    isLoadingDetail = false,
-                    selectedDepositDetail = null,
-                    errorMessage = "ID setoran tidak ditemukan.",
-                )
-            }
-            return
-        }
-
-        loadDetailJob?.cancel()
-        loadDetailJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoadingDetail = true,
-                    selectedDepositDetail = null,
-                    errorMessage = null,
-                )
-            }
-            try {
-                wasteRepository.getDepositDetail(depositId)
-                    .onSuccess { detail ->
-                        _uiState.update {
-                            it.copy(
-                                selectedDepositDetail = detail.toUiModel(),
-                                isLoadingDetail = false,
-                                errorMessage = null,
-                            )
-                        }
-                    }
-                    .onFailure { error ->
-                        _uiState.update {
-                            it.copy(
-                                isLoadingDetail = false,
-                                errorMessage = error.message ?: "Gagal memuat detail setoran.",
-                            )
-                        }
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoadingDetail = false,
-                        errorMessage = e.message ?: "Gagal memuat detail setoran.",
+            when {
+                isPullToRefresh && state.transactionsState is UiState.Success -> {
+                    state.copy(
+                        isRefreshing = false,
+                        refreshErrorMessage = message,
+                    )
+                }
+                isSilent && state.transactionsState is UiState.Success -> {
+                    state.copy(isRefreshing = false)
+                }
+                else -> {
+                    state.copy(
+                        transactionsState = UiState.Error(message),
+                        isRefreshing = false,
                     )
                 }
             }
         }
     }
 
-    private fun applyFilter(
-        deposits: List<DepositItemUiModel>,
-        filter: DepositFilter,
-    ): List<DepositItemUiModel> {
-        return when (filter) {
-            DepositFilter.ALL -> deposits
-            DepositFilter.PENDING -> deposits.filter { it.status == DepositStatus.PENDING }
-            DepositFilter.APPROVED -> deposits.filter { it.status == DepositStatus.APPROVED }
-            DepositFilter.REJECTED -> deposits.filter { it.status == DepositStatus.REJECTED }
-        }
+    private fun clearFeedback() {
+        _uiState.update { it.copy(refreshErrorMessage = null) }
     }
 
-    private fun DepositWithCategory.toUiModel(): DepositItemUiModel {
-        return DepositItemUiModel(
-            id = deposit.id,
-            categoryName = categoryName,
-            formattedDate = FormatUtils.formatSupabaseDate(deposit.createdAt),
-            formattedDateTime = FormatUtils.formatSupabaseDateTime(deposit.createdAt),
-            weightKg = deposit.weight,
-            pricePerKg = deposit.pricePerKg.roundToLong(),
-            totalPrice = deposit.totalPrice.roundToLong(),
-            status = deposit.depositStatus,
-            imageUrl = wasteRepository.getWasteImageUrl(deposit.imageUrl),
-            notes = deposit.notes,
+    private fun Transaction.toUiModel(): TransactionItemUiModel {
+        val roundedAmount = amount.roundToLong()
+        return TransactionItemUiModel(
+            id = id,
+            depositId = depositId,
+            sourceLabel = "Setoran Sampah",
+            formattedDateTime = FormatUtils.formatSupabaseDateTime(createdAt),
+            amountRupiah = roundedAmount,
+            formattedAmount = "+${FormatUtils.formatRupiah(roundedAmount)}",
+            badgeLabel = "Saldo Masuk",
+            type = transactionType,
         )
     }
 }
