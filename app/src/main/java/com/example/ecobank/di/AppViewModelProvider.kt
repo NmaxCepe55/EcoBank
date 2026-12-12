@@ -11,6 +11,7 @@ import com.example.ecobank.feature.dashboard.DashboardViewModel
 import com.example.ecobank.feature.dashboard.ProfileViewModel
 import com.example.ecobank.feature.dashboard.admin.WasteCategoryViewModel
 import com.example.ecobank.feature.deposit.DepositViewModel
+import com.example.ecobank.feature.support.SupportViewModel
 import com.example.ecobank.feature.transaction.TransactionViewModel
 
 object AppViewModelProvider {
@@ -54,6 +55,12 @@ object AppViewModelProvider {
         initializer {
             WasteCategoryViewModel(
                 wasteCategoryRepository = ecoBankApplication().container.wasteCategoryRepository,
+            )
+        }
+        initializer {
+            SupportViewModel(
+                supportTicketRepository = ecoBankApplication().container.supportTicketRepository,
+                profileRepository = ecoBankApplication().container.profileRepository,
             )
         }
     }

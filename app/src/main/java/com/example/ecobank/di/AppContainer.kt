@@ -5,6 +5,8 @@ import com.example.ecobank.data.repository.AuthRepository
 import com.example.ecobank.data.repository.AuthRepositoryImpl
 import com.example.ecobank.data.repository.ProfileRepository
 import com.example.ecobank.data.repository.ProfileRepositoryImpl
+import com.example.ecobank.data.repository.SupportTicketRepository
+import com.example.ecobank.data.repository.SupportTicketRepositoryImpl
 import com.example.ecobank.data.repository.TransactionRepository
 import com.example.ecobank.data.repository.TransactionRepositoryImpl
 import com.example.ecobank.data.repository.WasteCategoryRepository
@@ -23,6 +25,7 @@ interface AppContainer {
     val wasteRepository: WasteRepository
     val wasteCategoryRepository: WasteCategoryRepository
     val transactionRepository: TransactionRepository
+    val supportTicketRepository: SupportTicketRepository
 }
 
 class DefaultAppContainer : AppContainer {
@@ -48,5 +51,9 @@ class DefaultAppContainer : AppContainer {
 
     override val transactionRepository: TransactionRepository by lazy {
         TransactionRepositoryImpl(supabaseClient)
+    }
+
+    override val supportTicketRepository: SupportTicketRepository by lazy {
+        SupportTicketRepositoryImpl(supabaseClient)
     }
 }

@@ -24,8 +24,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +72,7 @@ import com.example.ecobank.ui.theme.OnPrimaryWhite
 import com.example.ecobank.ui.theme.OutlineBorder
 import com.example.ecobank.ui.theme.PrimaryGreen
 import com.example.ecobank.ui.theme.SecondaryContainer
+import com.example.ecobank.ui.theme.SoftSlateContainer
 import com.example.ecobank.ui.theme.TextPrimary
 import com.example.ecobank.ui.theme.TextSecondary
 
@@ -88,6 +91,7 @@ fun ProfileScreen(
     onNavigateToTransactions: () -> Unit,
     onNavigateToAdminDashboard: () -> Unit,
     onNavigateToAdminCategories: () -> Unit = {},
+    onNavigateToSupport: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -233,6 +237,11 @@ fun ProfileScreen(
                                 enabled = !uiState.isSaving && !uiState.isLoggingOut,
                                 onFullNameChanged = onFullNameChanged,
                                 onPhoneChanged = onPhoneChanged,
+                            )
+
+                            ProfileSupportCard(
+                                isAdmin = uiState.userRole == UserRole.ADMIN,
+                                onClick = onNavigateToSupport,
                             )
 
                             ProfileActionsSection(
@@ -398,6 +407,72 @@ private fun PersonalInfoCard(
                         modifier = Modifier.size(18.dp),
                     )
                 },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileSupportCard(
+    isAdmin: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        color = CardSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, OutlineBorder),
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(color = SoftSlateContainer, shape = RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SupportAgent,
+                    contentDescription = null,
+                    tint = PrimaryGreen,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isAdmin) "Tiket Kendala Nasabah" else "Laporan Kendala",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = TextPrimary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (isAdmin) {
+                        "Lihat dan selesaikan laporan kendala masuk"
+                    } else {
+                        "Buat laporan baru atau cek status kendala"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Buka Support Tickets",
+                tint = TextSecondary,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
