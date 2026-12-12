@@ -93,6 +93,7 @@ com.example.ecobank/
 - **State Hoisting:** Pass state down and callbacks up (`onEvent: (DepositUiEvent) -> Unit`).
 - **Performance:** Use `remember` and `derivedStateOf` where appropriate to prevent unnecessary recomposition.
 - **UI State Representation:** Represent UI states explicitly using `StateFlow<T>`.
+- **Mandatory Lazy Lists for Read Views:** Seluruh tampilan yang bersifat *read* atau menampilkan daftar/koleksi data dari database (seperti kategori sampah, riwayat setoran, dan daftar transaksi) **WAJIB** menggunakan `LazyColumn` atau `LazyRow` dengan `key` yang unik (misalnya `key = { it.id }`), bukan `Column` biasa dengan `verticalScroll`.
 
 ### Design System & Layout Rules (`DESIGN_SYSTEM.md`)
 - **Mandatory Theme Tokens:** Every feature and UI component MUST use the official color and typography tokens from `com.example.ecobank.ui.theme` (`Color.kt`, `Type.kt`, `Theme.kt`) and `MaterialTheme.colorScheme` / `MaterialTheme.typography`. Hardcoding hex colors (e.g., `Color(0xFF...)`) or arbitrary `sp`/`dp` values inside feature Composables is strictly forbidden.
@@ -133,12 +134,3 @@ sealed interface UiState<out T> {
 2. Write clean, idiomatic Kotlin code with concise comments explaining non-trivial logic.
 3. Ensure proper null-safety and defensive programming practices.
 4. Align all field names strictly with the database schema defined in section 4.
-```
-eof
-
-### Ringkasan File GEMINI.md
-1. **Tech Stack & Architecture:** Menegaskan penggunaan Jetpack Compose, Supabase SDK, MVVM, dan struktur folder `com.example.ecobank`.
-2. **Database Context:** Menyediakan skema lengkap 4 tabel utama (`profiles`, `waste_categories`, `waste_deposits`, `transactions`) dan enum status agar agent tidak asal menebak nama kolom.
-3. **Coding Rules:** Melarang pemanggilan Supabase di Composable, mewajibkan pola `StateFlow` dan `UiState`, serta menjaga keamanan hak akses (*role-based UI*).
-
-File ini siap Anda letakkan di *root* proyek Android Studio (`EcoBank/GEMINI.md`). Apakah ada *library* tambahan yang ingin ditambahkan ke dalam spesifikasi ini?

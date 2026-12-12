@@ -24,6 +24,8 @@ import com.example.ecobank.feature.dashboard.DashboardScreen
 import com.example.ecobank.feature.dashboard.DashboardViewModel
 import com.example.ecobank.feature.dashboard.ProfileScreen
 import com.example.ecobank.feature.dashboard.ProfileViewModel
+import com.example.ecobank.feature.dashboard.admin.WasteCategoryScreen
+import com.example.ecobank.feature.dashboard.admin.WasteCategoryViewModel
 import com.example.ecobank.feature.deposit.DepositScreen
 import com.example.ecobank.feature.deposit.DepositViewModel
 import com.example.ecobank.feature.transaction.TransactionDetailScreen
@@ -232,6 +234,12 @@ fun AppNavigation(
                         launchSingleTop = true
                     }
                 },
+                onNavigateToAdminCategories = {
+                    navController.navigate(Screen.AdminWasteCategories.route) {
+                        popUpTo(Screen.AdminDashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
 
@@ -248,8 +256,51 @@ fun AppNavigation(
                 onNavigateToVerify = { depositId ->
                     navController.navigate(Screen.AdminVerify.createRoute(depositId))
                 },
+                onNavigateToCategories = {
+                    navController.navigate(Screen.AdminWasteCategories.route) {
+                        popUpTo(Screen.AdminDashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
                 onNavigateToProfile = {
                     navController.navigate(Screen.Profile.route)
+                },
+            )
+        }
+
+        // Admin Manajemen Kategori Sampah (Role-Guarded: role == "admin")
+        composable(Screen.AdminWasteCategories.route) {
+            val currentRole = authUiState.currentUserProfile?.userRole
+            if (currentRole != UserRole.ADMIN) {
+                LaunchedEffect(currentRole) {
+                    val fallbackRoute = if (currentRole != null) {
+                        Screen.Dashboard.route
+                    } else {
+                        Screen.Login.route
+                    }
+                    navController.navigate(fallbackRoute) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+                return@composable
+            }
+
+            val wasteCategoryViewModel: WasteCategoryViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            val wasteCategoryUiState by wasteCategoryViewModel.uiState.collectAsStateWithLifecycle()
+
+            WasteCategoryScreen(
+                uiState = wasteCategoryUiState,
+                onEvent = wasteCategoryViewModel::onEvent,
+                onNavigateToDashboard = {
+                    navController.navigate(Screen.AdminDashboard.route) {
+                        popUpTo(Screen.AdminDashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToProfile = {
+                    navController.navigate(Screen.Profile.route) {
+                        launchSingleTop = true
+                    }
                 },
             )
         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Person
@@ -33,6 +34,7 @@ enum class NasabahNavTab {
 
 enum class AdminNavTab {
     DASHBOARD,
+    CATEGORIES,
     PROFILE,
 }
 
@@ -139,6 +141,7 @@ fun EcoBankNasabahBottomBar(
 fun EcoBankAdminBottomBar(
     selectedTab: AdminNavTab,
     onNavigateToDashboard: () -> Unit,
+    onNavigateToCategories: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -169,6 +172,24 @@ fun EcoBankAdminBottomBar(
                 label = {
                     Text(
                         text = "Dashboard",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                },
+                colors = itemColors,
+            )
+
+            NavigationBarItem(
+                selected = selectedTab == AdminNavTab.CATEGORIES,
+                onClick = { if (selectedTab != AdminNavTab.CATEGORIES) onNavigateToCategories() },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Category,
+                        contentDescription = "Kategori",
+                    )
+                },
+                label = {
+                    Text(
+                        text = "Kategori",
                         style = MaterialTheme.typography.labelSmall,
                     )
                 },

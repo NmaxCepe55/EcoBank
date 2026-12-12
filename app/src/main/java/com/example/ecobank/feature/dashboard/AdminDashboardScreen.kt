@@ -86,6 +86,7 @@ fun AdminDashboardScreen(
     onPullToRefresh: () -> Unit,
     onFilterSelected: (DepositFilter) -> Unit,
     onNavigateToVerify: (depositId: String) -> Unit,
+    onNavigateToCategories: () -> Unit = {},
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -114,6 +115,7 @@ fun AdminDashboardScreen(
             EcoBankAdminBottomBar(
                 selectedTab = AdminNavTab.DASHBOARD,
                 onNavigateToDashboard = {},
+                onNavigateToCategories = onNavigateToCategories,
                 onNavigateToProfile = onNavigateToProfile,
             )
         },

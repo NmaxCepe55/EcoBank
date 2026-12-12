@@ -7,6 +7,8 @@ import com.example.ecobank.data.repository.ProfileRepository
 import com.example.ecobank.data.repository.ProfileRepositoryImpl
 import com.example.ecobank.data.repository.TransactionRepository
 import com.example.ecobank.data.repository.TransactionRepositoryImpl
+import com.example.ecobank.data.repository.WasteCategoryRepository
+import com.example.ecobank.data.repository.WasteCategoryRepositoryImpl
 import com.example.ecobank.data.repository.WasteRepository
 import com.example.ecobank.data.repository.WasteRepositoryImpl
 import io.github.jan.supabase.SupabaseClient
@@ -19,6 +21,7 @@ interface AppContainer {
     val authRepository: AuthRepository
     val profileRepository: ProfileRepository
     val wasteRepository: WasteRepository
+    val wasteCategoryRepository: WasteCategoryRepository
     val transactionRepository: TransactionRepository
 }
 
@@ -37,6 +40,10 @@ class DefaultAppContainer : AppContainer {
 
     override val wasteRepository: WasteRepository by lazy {
         WasteRepositoryImpl(supabaseClient)
+    }
+
+    override val wasteCategoryRepository: WasteCategoryRepository by lazy {
+        WasteCategoryRepositoryImpl(supabaseClient)
     }
 
     override val transactionRepository: TransactionRepository by lazy {

@@ -87,6 +87,7 @@ fun ProfileScreen(
     onNavigateToDeposit: () -> Unit,
     onNavigateToTransactions: () -> Unit,
     onNavigateToAdminDashboard: () -> Unit,
+    onNavigateToAdminCategories: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -163,6 +164,7 @@ fun ProfileScreen(
                 EcoBankAdminBottomBar(
                     selectedTab = AdminNavTab.PROFILE,
                     onNavigateToDashboard = onNavigateToAdminDashboard,
+                    onNavigateToCategories = onNavigateToAdminCategories,
                     onNavigateToProfile = {},
                 )
             } else {
