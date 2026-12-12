@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.ecobank.data.model.DepositStatus
+import com.example.ecobank.feature.deposit.DepositHistoryUiState
+import com.example.ecobank.feature.deposit.DepositItemUiModel
 import com.example.ecobank.ui.common.FormatUtils
 import com.example.ecobank.ui.components.DepositStatusBadge
 import com.example.ecobank.ui.components.LoadingIndicator
@@ -70,7 +72,7 @@ import com.example.ecobank.ui.theme.TextSecondary
 
 @Composable
 fun TransactionDetailScreen(
-    uiState: TransactionUiState,
+    uiState: DepositHistoryUiState,
     onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,

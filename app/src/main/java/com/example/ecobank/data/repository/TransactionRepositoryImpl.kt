@@ -17,10 +17,13 @@ class TransactionRepositoryImpl(
 ) : TransactionRepository {
 
     override suspend fun getUserTransactions(userId: String): Result<List<Transaction>> = safeResult {
+        require(userId.isNotBlank()) { "ID pengguna tidak valid." }
+
         client.postgrest["transactions"]
             .select {
                 filter {
                     eq("user_id", userId)
+                    eq("type", TransactionType.DEPOSIT_CREDIT.value)
                 }
                 order(column = "created_at", order = Order.DESCENDING)
             }
@@ -35,6 +38,7 @@ class TransactionRepositoryImpl(
             .select {
                 filter {
                     eq("user_id", currentUser.id)
+                    eq("type", TransactionType.DEPOSIT_CREDIT.value)
                 }
                 order(column = "created_at", order = Order.DESCENDING)
             }

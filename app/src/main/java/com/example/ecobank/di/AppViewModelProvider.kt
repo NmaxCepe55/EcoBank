@@ -10,6 +10,7 @@ import com.example.ecobank.feature.dashboard.AdminViewModel
 import com.example.ecobank.feature.dashboard.DashboardViewModel
 import com.example.ecobank.feature.dashboard.ProfileViewModel
 import com.example.ecobank.feature.dashboard.admin.WasteCategoryViewModel
+import com.example.ecobank.feature.deposit.DepositHistoryViewModel
 import com.example.ecobank.feature.deposit.DepositViewModel
 import com.example.ecobank.feature.support.SupportViewModel
 import com.example.ecobank.feature.transaction.TransactionViewModel
@@ -37,8 +38,13 @@ object AppViewModelProvider {
             )
         }
         initializer {
-            TransactionViewModel(
+            DepositHistoryViewModel(
                 wasteRepository = ecoBankApplication().container.wasteRepository,
+            )
+        }
+        initializer {
+            TransactionViewModel(
+                transactionRepository = ecoBankApplication().container.transactionRepository,
             )
         }
         initializer {

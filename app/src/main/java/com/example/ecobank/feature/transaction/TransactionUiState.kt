@@ -1,34 +1,23 @@
 package com.example.ecobank.feature.transaction
 
-import com.example.ecobank.data.model.DepositStatus
+import com.example.ecobank.data.model.TransactionType
+import com.example.ecobank.ui.common.UiState
 
-enum class DepositFilter(val label: String) {
-    ALL("Semua"),
-    PENDING("Pending"),
-    APPROVED("Approved"),
-    REJECTED("Rejected"),
-}
-
-data class DepositItemUiModel(
+data class TransactionItemUiModel(
     val id: String,
-    val categoryName: String,
-    val formattedDate: String,
-    val formattedDateTime: String = formattedDate,
-    val weightKg: Double,
-    val pricePerKg: Long,
-    val totalPrice: Long,
-    val status: DepositStatus,
-    val imageUrl: String,
-    val notes: String?,
+    val depositId: String,
+    val sourceLabel: String,
+    val formattedDateTime: String,
+    val amountRupiah: Long,
+    val formattedAmount: String,
+    val badgeLabel: String,
+    val type: TransactionType,
 )
 
 data class TransactionUiState(
-    val allDeposits: List<DepositItemUiModel> = emptyList(),
-    val filteredDeposits: List<DepositItemUiModel> = emptyList(),
-    val selectedFilter: DepositFilter = DepositFilter.ALL,
-    val selectedDepositDetail: DepositItemUiModel? = null,
-    val isLoading: Boolean = false,
+    val transactionsState: UiState<List<TransactionItemUiModel>> = UiState.Loading,
+    val totalCreditAmount: Long = 0L,
+    val totalTransactionsCount: Int = 0,
     val isRefreshing: Boolean = false,
-    val isLoadingDetail: Boolean = false,
-    val errorMessage: String? = null,
+    val refreshErrorMessage: String? = null,
 )
