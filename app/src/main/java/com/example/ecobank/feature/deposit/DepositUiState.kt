@@ -1,14 +1,17 @@
 package com.example.ecobank.feature.deposit
 
+import android.net.Uri
 import com.example.ecobank.data.model.WasteCategory
-import com.example.ecobank.data.model.WasteDeposit
-import com.example.ecobank.ui.common.UiState
 
 data class DepositUiState(
-    val categoriesState: UiState<List<WasteCategory>> = UiState.Idle,
-    val submitState: UiState<WasteDeposit> = UiState.Idle,
+    val categories: List<WasteCategory> = emptyList(),
     val selectedCategory: WasteCategory? = null,
-    val weightKg: String = "",
-    val imageUrl: String = "",
+    val weightInput: String = "",
+    val estimatedTotal: Long = 0L,
+    val imageUri: Uri? = null,
     val notes: String = "",
+    val isLoadingCategories: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val errorMessage: String? = null,
+    val isSuccess: Boolean = false,
 )

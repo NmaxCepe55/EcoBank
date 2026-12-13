@@ -32,6 +32,7 @@ com.example.ecobank/
 │   ├── auth/                # Login, Register, AuthViewModel, AuthUiState
 │   ├── deposit/             # Deposit Form, Image Picker/Upload, DepositViewModel
 │   ├── transaction/         # Transaction History, Detail, TransactionViewModel
+│   ├── support/             # Support Tickets, Issue Report Form, SupportViewModel
 │   └── dashboard/           # Customer Dashboard, Profile, Admin Verification View
 ├── navigation/              # AppNavigation, Routes, NavHost
 └── ui/
@@ -48,6 +49,7 @@ com.example.ecobank/
 - **User Role:** `nasabah`, `admin`
 - **Deposit Status:** `pending`, `approved`, `rejected`
 - **Transaction Type:** `deposit_credit`
+- **Support Ticket Status:** `open`, `resolved`
 
 ### Core Tables & Kotlin Data Classes
 1. **Profiles (`profiles`)**
@@ -84,6 +86,14 @@ com.example.ecobank/
    - `type`: String ("deposit_credit")
    - `created_at`: String / Instant
 
+5. **Support Tickets (`support_tickets`)**
+   - `id`: UUID (PK)
+   - `user_id`: UUID (FK `profiles.id`)
+   - `subject`: String
+   - `description`: String
+   - `status`: String ("open" | "resolved")
+   - `created_at`: String / Instant
+
 ---
 
 ## 5. Coding Standards & Rules
@@ -93,6 +103,17 @@ com.example.ecobank/
 - **State Hoisting:** Pass state down and callbacks up (`onEvent: (DepositUiEvent) -> Unit`).
 - **Performance:** Use `remember` and `derivedStateOf` where appropriate to prevent unnecessary recomposition.
 - **UI State Representation:** Represent UI states explicitly using `StateFlow<T>`.
+- **Mandatory Lazy Lists for Read Views:** Seluruh tampilan yang bersifat *read* atau menampilkan daftar/koleksi data dari database (seperti kategori sampah, riwayat setoran, daftar transaksi, dan tiket kendala) **WAJIB** menggunakan `LazyColumn` atau `LazyRow` dengan `key` yang unik (misalnya `key = { it.id }`), bukan `Column` biasa dengan `verticalScroll`.
+
+### Design System & Layout Rules (`DESIGN_SYSTEM.md`)
+- **Mandatory Theme Tokens:** Every feature and UI component MUST use the official color and typography tokens from `com.example.ecobank.ui.theme` (`Color.kt`, `Type.kt`, `Theme.kt`) and `MaterialTheme.colorScheme` / `MaterialTheme.typography`. Hardcoding hex colors (e.g., `Color(0xFF...)`) or arbitrary `sp`/`dp` values inside feature Composables is strictly forbidden.
+- **Semantic Status Colors:** Always use `StatusPendingContainer`/`StatusPendingContent`, `StatusApprovedContainer`/`StatusApprovedContent`, and `StatusRejectedContainer`/`StatusRejectedContent` for deposit status badges (for `support_tickets`, map `open` to `StatusPending*` and `resolved` to `StatusApproved*`).
+- **Layout & Spacing Compliance:** Strictly follow all layout rules in `DESIGN_SYSTEM.md`:
+  - Horizontal screen margin: `20.dp` on both left and right sides.
+  - Vertical stack rhythm: `16.dp` between cards/modules (using the `4.dp`, `8.dp`, `12.dp`, `16.dp`, `20.dp`, `24.dp` scale).
+  - Tablet/foldable constraint: constrain max container width to `560.dp` centered on screens `>= 600.dp`.
+  - Shapes & elevation: `RoundedCornerShape(16.dp)` for cards with `0.dp` shadow elevation and `1.dp` `OutlineBorder` (`Hero Balance Card` has no border), `RoundedCornerShape(12.dp)` for buttons and text inputs, and `CircleShape` for status badges/chips.
+- **Tabular Figures & Anti-Clutter:** All currency (`Rp` / `IDR`) and weight (`kg`) figures MUST use `fontFeatureSettings = "tnum"`. Follow the Corporate Minimalist visual direction without decorative clutter, promotional banners, analytics charts, or gamification.
 
 ### ViewModel & Architecture Rules
 - Use `viewModelScope` for launching coroutines.
@@ -123,12 +144,3 @@ sealed interface UiState<out T> {
 2. Write clean, idiomatic Kotlin code with concise comments explaining non-trivial logic.
 3. Ensure proper null-safety and defensive programming practices.
 4. Align all field names strictly with the database schema defined in section 4.
-```
-eof
-
-### Ringkasan File GEMINI.md
-1. **Tech Stack & Architecture:** Menegaskan penggunaan Jetpack Compose, Supabase SDK, MVVM, dan struktur folder `com.example.ecobank`.
-2. **Database Context:** Menyediakan skema lengkap 4 tabel utama (`profiles`, `waste_categories`, `waste_deposits`, `transactions`) dan enum status agar agent tidak asal menebak nama kolom.
-3. **Coding Rules:** Melarang pemanggilan Supabase di Composable, mewajibkan pola `StateFlow` dan `UiState`, serta menjaga keamanan hak akses (*role-based UI*).
-
-File ini siap Anda letakkan di *root* proyek Android Studio (`EcoBank/GEMINI.md`). Apakah ada *library* tambahan yang ingin ditambahkan ke dalam spesifikasi ini?
